@@ -1,23 +1,61 @@
-# NUT65
+# Weikav / LEKU NUT65
 
-* Keyboard Maintainer: [sdk66 ](https://github.com/sdk66 )
-* Hardware Supported: NUT65
-* Hardware Availability: [LEKU](https://www.LEKU.com/)
+Tri-mode (USB / 2.4G / 3× Bluetooth) 65% wireless mechanical keyboard based on the WB32FQ95 MCU, featuring per-key WS2812 RGB backlight (71 LEDs) and an independent 80-LED front RGB light bar.
 
-Make example for this keyboard (after setting up your build environment):
+* Keyboard Maintainer: [sdk66](https://github.com/sdk66)
+* Hardware Supported: Weikav / LEKU NUT65 (`WB32FQ95`)
+* VIA Definition: [`NUT65.json`](NUT65.json)
+
+## Building & Flashing
+
+Compile the firmware:
+
+    qmk compile -kb leku/nut65 -km default
+
+Or using `make`:
 
     make leku/nut65:default
-        
-Flashing example for this keyboard:
 
-    make leku/nut65:default:flash
+Flashing:
 
-To reset the board into bootloader mode, do one of the following:
+    qmk flash -kb leku/nut65 -km default
 
-* Hold the Reset switch mounted on the bottom side of the PCB while connecting the USB cable
-* Hold the Escape key while connecting the USB cable (also erases persistent settings)
-* Fn+R_Shift+Esc will reset the board to bootloader mode if you have flashed the default QMK keymap
+See the [build environment setup](https://docs.qmk.fm/#/getting_started_build_tools) and the [make instructions](https://docs.qmk.fm/#/getting_started_make_guide) for more information.
 
-See the [build environment setup](https://docs.qmk.fm/#/getting_started_build_tools) and the [make instructions](https://docs.qmk.fm/#/getting_started_make_guide) for more information. Brand new to QMK? Start with our [Complete Newbs Guide](https://docs.qmk.fm/#/newbs).
+## Entering the Bootloader (DFU Mode)
 
-- 
+Put the keyboard into `wb32-dfu` bootloader mode using either method:
+
+* **Keycode (default keymap):** Hold `Caps Lock` + hold `Right Shift` + press `Esc` (`QK_BOOT`).
+* **Physical reset switch:** Hold the Reset button on the bottom of the PCB while connecting the USB cable.
+
+## VIA Configuration
+
+Load [`NUT65.json`](NUT65.json) in VIA's **Design** tab (with V3 definitions enabled). From VIA you can configure:
+
+* **Keymap & Macros:** 5 layers (`5×15` matrix) and up to 32 macros.
+* **Lighting → Backlight:** Brightness, Effect (44 QMK RGB Matrix animations + All Off), Speed, and Color. Turning Backlight off keeps the Front Light Bar and status indicators active.
+* **Lighting → Front Light Bar:** Independent brightness, effect (`Off`, `Solid Color`, `Breathing`, `Color Cycle`, `Rainbow Wave L→R / R→L`, `Rainbow Center-Out`, and `Sync with Backlight` with independent brightness), speed, and HSV color.
+* **Lighting → Keyboard Settings:** Wireless Sleep Timeout, Low-Latency Mode (1 ms vs 8 ms debounce), and Charging/Battery Indicator LED toggle.
+
+> **Note on hardware mux:** The front light bar hardware mux (`B6`) is held permanently low so all 80 bar LEDs are driven directly by QMK as a standard RGB zone (the legacy music-reactive IC mode is disabled).
+
+## Default Keymap Highlights
+
+| Shortcut | Action |
+| --- | --- |
+| `Fn + Q / W / E` | Switch to Bluetooth 1 / 2 / 3 (hold 3 s to pair) |
+| `Fn + R` | Switch to 2.4G Wireless (hold 3 s to pair) |
+| `Fn + T` | Switch to USB Wired (also forces clean USB reconnect if not enumerated) |
+| `Fn + Space` | Show battery level on `1`–`0` row |
+| `Fn + 1`–`=` | `F1`–`F12` |
+| `Fn + Ins / Del` | `Home` / `End` |
+| `Fn + , / . / /` | Previous / Next / Play-Pause |
+| `Fn + Up / Down / Left` | Backlight Brightness + / - / Hue |
+| `Fn + PgUp / PgDn / Right` | Front Light Bar Brightness + / - / Hue |
+| `Fn + LCtrl` | Toggle Charging / Battery Indicator LED |
+| `Caps Lock` (hold) | Layer 2 (`Esc` = `` ` ``, `1`–`=` = `F1`–`F12`, `Ins` = `PrtSc`, `Q`/`W` = `Macro 0`/`1`) |
+| `Caps Lock + RShift + Esc` | Enter DFU Bootloader (`QK_BOOT`) |
+| `Caps Lock + RShift + 1` | Clear EEPROM / Reset Settings (hold 3 s) |
+| `Caps Lock + RShift + D` | Toggle Low-Latency Debounce (hold 3 s) |
+| `Caps Lock + RShift + N` | Toggle NKRO |
