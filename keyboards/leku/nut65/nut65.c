@@ -18,7 +18,7 @@ enum layers {
     _FL,
     _MBL,
     _MFL,
-    _DEFA, 
+    _DEFA,
 };
 
 enum hs_layer_choose {
@@ -151,7 +151,7 @@ void bat_indicators_hook(uint8_t index) {
         battery_process_time = 0;
         bat_flip = true;
         rgb_matrix_blink_set_color(index, 0xFF, 0x00, 0x00);
-        rgb_matrix_blink_set_interval_times(index, 10, 0xFF); 
+        rgb_matrix_blink_set_interval_times(index, 10, 0xFF);
     } else if (*md_getp_bat() <= BATTERY_CAPACITY_LOW) { // low power
         hs_rgb_blink_flag = false;
         if (bat_flip) {
@@ -159,7 +159,7 @@ void bat_indicators_hook(uint8_t index) {
             rgb_matrix_blink_set_interval_times(index, 500, 1);
         } else {
             rgb_matrix_blink_set_color(index, 0x00, 0x00, 0x00);
-            rgb_matrix_blink_set_interval_times(index, 500, 0xFF); 
+            rgb_matrix_blink_set_interval_times(index, 500, 0xFF);
         }
         // bat_flip = !bat_flip;
 
@@ -168,7 +168,7 @@ void bat_indicators_hook(uint8_t index) {
                 battery_process_time = timer_read32();
             }
 
-            if (battery_process_time && timer_elapsed32(battery_process_time) > 25000) { 
+            if (battery_process_time && timer_elapsed32(battery_process_time) > 25000) {
                 clear_keyboard();
                 if (battery_process_time && timer_elapsed32(battery_process_time) > 26000) {
                     clear_keyboard();
@@ -176,7 +176,7 @@ void bat_indicators_hook(uint8_t index) {
                     lower_sleep          = true;
                     md_send_devctrl(MD_SND_CMD_DEVCTRL_USB);
                     lpwr_set_timeout_manual(true);
-                } 
+                }
             }
         }
     } else {
@@ -184,7 +184,7 @@ void bat_indicators_hook(uint8_t index) {
         battery_process_time = 0;
         bat_flip = true;
         rgb_matrix_blink_set_color(index, 0x00, 0x00, 0x00);
-        rgb_matrix_blink_set_interval_times(index, 300, 0xFF); 
+        rgb_matrix_blink_set_interval_times(index, 300, 0xFF);
     }
 
     rgb_matrix_blink_set(index);
@@ -260,28 +260,28 @@ bool rgb_matrix_blink_user(blink_rgb_t *blink_rgb) {
                     rgb_matrix_set_color(HS_MATRIX_BLINK_INDEX_BAT, 0xff, 0x00, 0x00);
                 }
             }else {
-                
+
                 rgb_matrix_set_color(HS_MATRIX_BLINK_INDEX_BAT, 0x00, 0x00, 0x00);
             }
             return false;
         } break;
 
         case RGB_MATRIX_BLINK_INDEX_IND: {
-            
+
             switch(ind_status) {
                 case ind_state_none: {
-                    return false; 
+                    return false;
                 } break;
                 case ind_state_blinkon:
                 case ind_state_blinkoff: {
                     if (!no_record_fg) return false;
-                    
-                    if (blink_rgb->flip) {  
+
+                    if (blink_rgb->flip) {
                         rgb_matrix_set_color(HS_RGB_BLINK_INDEX_REC, blink_rgb->color.r, blink_rgb->color.g, blink_rgb->color.b);
-                    } 
+                    }
                 } break;
                 case ind_state_exec: {
-                    
+
                     if (rgbrec_is_started()) {
                         return false;
                     }
@@ -296,12 +296,12 @@ bool rgb_matrix_blink_user(blink_rgb_t *blink_rgb) {
         case HS_RGB_BLINK_INDEX_REC: {
         } break;
 #endif
-        default: { 
-            
+        default: {
+
             if (test_white_light_flag) {
                 return false;
             }
-            
+
             if (rgbrec_is_started()) {
                 return false;
             }
@@ -360,7 +360,7 @@ void eeconfig_confinfo_default(void) {
         case HS_WIN_BASE: set_single_persistent_default_layer(_BL); break;
         case HS_MAC_BASE: set_single_persistent_default_layer(_MBL); break;
     }
-    layer_move(0); 
+    layer_move(0);
 
 #if defined(NKRO_ENABLE) && defined(FORCE_NKRO)
     keymap_config.nkro = 1;
@@ -453,9 +453,9 @@ void keyboard_post_init_kb(void) {
 #endif
 
     if (wireless_get_current_devs() == DEVS_2G4) {
-        md_send_devctrl(0xFF); 
+        md_send_devctrl(0xFF);
     } else {
-        md_send_devctrl(0xFF); 
+        md_send_devctrl(0xFF);
     }
 
     keyboard_post_init_user();
@@ -474,9 +474,9 @@ void keyboard_post_init_kb(void) {
     }
 
     if(confinfo.DEB_flag){
-        hs_deb = DEBOUNCE; 
+        hs_deb = DEBOUNCE;
     }else{
-        hs_deb = 1; 
+        hs_deb = 1;
     }
 
     hs_rl_brightness_switch();
@@ -597,36 +597,35 @@ uint32_t wls_process_long_press(uint32_t trigger_time, void *cb_arg) {
             }
         } break;
         case SYS_CUT: {
-            mac_status = keymap_is_mac_system();    
-            if (mac_status) {  
-                
-                set_single_persistent_default_layer(_BL);               
-                layer_move(0); 
+            mac_status = keymap_is_mac_system();
+            if (mac_status) {
+                set_single_persistent_default_layer(_BL);
+                layer_move(0);
                 rgb_matrix_blink_set_color(HS_RGB_BLINK_INDEX_SYS_TEM,0x00,0x00,0xff);
                 md_send_devctrl_bat(0x81);
-            } else { 
-                
-                set_single_persistent_default_layer(_MBL);               
+            } else {
+
+                set_single_persistent_default_layer(_MBL);
                 layer_move(0);
                 rgb_matrix_blink_set_color(HS_RGB_BLINK_INDEX_SYS_TEM,0xff,0xff,0xff);
                 md_send_devctrl_bat(0x80);
-            } 
-            rgb_matrix_blink_set_remain_time(HS_RGB_BLINK_INDEX_SYS_TEM, 0); 
+            }
+            rgb_matrix_blink_set_remain_time(HS_RGB_BLINK_INDEX_SYS_TEM, 0);
             rgb_matrix_blink_set_interval_times(HS_RGB_BLINK_INDEX_SYS_TEM, 250, 3);
             rgb_matrix_blink_set(HS_RGB_BLINK_INDEX_SYS_TEM);
         } break;
         case DEB_TOG: {
             confinfo.DEB_flag = !confinfo.DEB_flag;
             if(confinfo.DEB_flag) {
-                hs_deb = 1; 
+                hs_deb = 1;
                 rgb_matrix_blink_set_color(HS_RGB_BLINK_INDEX_DEB,0xff,0x00,0x00);
-                rgb_matrix_blink_set_remain_time(HS_RGB_BLINK_INDEX_DEB, 0); 
+                rgb_matrix_blink_set_remain_time(HS_RGB_BLINK_INDEX_DEB, 0);
                 rgb_matrix_blink_set_interval_times(HS_RGB_BLINK_INDEX_DEB, 250, 3);
                 rgb_matrix_blink_set(HS_RGB_BLINK_INDEX_DEB);
             } else {
-                hs_deb = DEBOUNCE; 
+                hs_deb = DEBOUNCE;
                 rgb_matrix_blink_set_color(HS_RGB_BLINK_INDEX_DEB,0xff,0xff,0xff);
-                rgb_matrix_blink_set_remain_time(HS_RGB_BLINK_INDEX_DEB, 0); 
+                rgb_matrix_blink_set_remain_time(HS_RGB_BLINK_INDEX_DEB, 0);
                 rgb_matrix_blink_set_interval_times(HS_RGB_BLINK_INDEX_DEB, 250, 3);
                 rgb_matrix_blink_set(HS_RGB_BLINK_INDEX_DEB);
             }
@@ -676,9 +675,11 @@ bool process_record_wls(uint16_t keycode, keyrecord_t *record) {
             hs_modeio_detection(true, &mode, confinfo.last_btdevs);
             if ((mode == hs_bt) || (mode == hs_wireless) || (mode == hs_none)) {
                 WLS_KEYCODE_EXEC(DEVS_BT1);
-                
-                if (record->event.pressed) {suspend_wakeup_init();state = false;
-                hs_rgb_blink_set_timer(timer_read32());}
+                if (record->event.pressed) {
+                    suspend_wakeup_init();
+                    state = false;
+                    hs_rgb_blink_set_timer(timer_read32());
+                }
             }
             md_send_devctrl(0xFF);
             linker_ok = false;
@@ -688,9 +689,11 @@ bool process_record_wls(uint16_t keycode, keyrecord_t *record) {
             hs_modeio_detection(true, &mode, confinfo.last_btdevs);
             if ((mode == hs_bt) || (mode == hs_wireless) || (mode == hs_none)) {
                 WLS_KEYCODE_EXEC(DEVS_BT2);
-     
-                if (record->event.pressed) {suspend_wakeup_init();state = false;
-                hs_rgb_blink_set_timer(timer_read32());}
+                if (record->event.pressed) {
+                    suspend_wakeup_init();
+                    state = false;
+                    hs_rgb_blink_set_timer(timer_read32());
+                }
             }
             md_send_devctrl(0xFF);
             linker_ok = false;
@@ -700,9 +703,11 @@ bool process_record_wls(uint16_t keycode, keyrecord_t *record) {
             hs_modeio_detection(true, &mode, confinfo.last_btdevs);
             if ((mode == hs_bt) || (mode == hs_wireless) || (mode == hs_none)) {
                 WLS_KEYCODE_EXEC(DEVS_BT3);
-              
-                if (record->event.pressed) {suspend_wakeup_init();state = false;
-                hs_rgb_blink_set_timer(timer_read32());}
+                if (record->event.pressed) {
+                    suspend_wakeup_init();
+                    state = false;
+                    hs_rgb_blink_set_timer(timer_read32());
+                }
             }
             md_send_devctrl(0xFF);
             linker_ok = false;
@@ -712,9 +717,11 @@ bool process_record_wls(uint16_t keycode, keyrecord_t *record) {
             hs_modeio_detection(true, &mode, confinfo.last_btdevs);
             if ((mode == hs_2g4) || (mode == hs_wireless) || (mode == hs_none)) {
                 WLS_KEYCODE_EXEC(DEVS_2G4);
-           
-                if (record->event.pressed) {suspend_wakeup_init();state = false;
-                hs_rgb_blink_set_timer(timer_read32());}
+                if (record->event.pressed) {
+                    suspend_wakeup_init();
+                    state = false;
+                    hs_rgb_blink_set_timer(timer_read32());
+                }
             }
             md_send_devctrl(0xFF);
             linker_ok = false;
@@ -725,8 +732,11 @@ bool process_record_wls(uint16_t keycode, keyrecord_t *record) {
             hs_modeio_detection(true, &mode, confinfo.last_btdevs);
             if ((mode == hs_2g4) || (mode == hs_wireless) || (mode == hs_none)) {
                 WLS_KEYCODE_EXEC(DEVS_USB);
-                state = false;
-                hs_rgb_blink_set_timer(timer_read32());
+                if (record->event.pressed) {
+                    suspend_wakeup_init();
+                    state = false;
+                    hs_rgb_blink_set_timer(timer_read32());
+                }
             }
             linker_ok = false;
         } break;
@@ -850,7 +860,7 @@ bool process_record_kb(uint16_t keycode, keyrecord_t *record) {
         if (!(keycode == HS_FREQ)) {
             return false;
         }
-    } 
+    }
 
     if (test_white_light_flag && record->event.pressed && keycode != KC_SPC) {
         test_white_light_flag = false;
@@ -884,7 +894,7 @@ bool process_record_kb(uint16_t keycode, keyrecord_t *record) {
                 if(confinfo.rl_val > 0){
                     confinfo.rl_val--;
                 }
-                
+
                 if (confinfo.rl_val <= 0) {
                     confinfo.rl_val = 0;
                 }
@@ -901,7 +911,7 @@ bool process_record_kb(uint16_t keycode, keyrecord_t *record) {
             } else {
                 unregister_code16(grave_esc_was_shifted ? KC_GRAVE : KC_ESCAPE);
             }
-            return false;   
+            return false;
         } break;
         case KC_LSFT:
         case KC_RSFT: {
@@ -939,7 +949,7 @@ bool process_record_kb(uint16_t keycode, keyrecord_t *record) {
             }
             return false;
         } break;
-        case KC_CUT: { 
+        case KC_CUT: {
             if(record->event.pressed){
                 register_code16(KC_LCTL);
                 register_code16(KC_X);
@@ -959,7 +969,7 @@ bool process_record_kb(uint16_t keycode, keyrecord_t *record) {
             }
             return false;
         } break;
-        case KC_PASTE: { 
+        case KC_PASTE: {
             if(record->event.pressed){
                 register_code16(KC_LCTL);
                 register_code16(KC_V);
@@ -969,7 +979,7 @@ bool process_record_kb(uint16_t keycode, keyrecord_t *record) {
             }
             return false;
         } break;
-        case KC_FIND: { 
+        case KC_FIND: {
             if(record->event.pressed){
                 register_code16(KC_LCTL);
                 register_code16(KC_F);
@@ -1008,7 +1018,7 @@ bool process_record_kb(uint16_t keycode, keyrecord_t *record) {
             }
             return true;
         } break;
-        case HS_RWCK: { 
+        case HS_RWCK: {
             if (record->event.pressed && !rgbrec_is_started()) {
                 register_code(KC_LALT);
                 register_code(KC_TAB);
@@ -1018,7 +1028,7 @@ bool process_record_kb(uint16_t keycode, keyrecord_t *record) {
             }
             return true;
         } break;
-        case HS_YYIN: { 
+        case HS_YYIN: {
             if (record->event.pressed && !rgbrec_is_started()) {
                 register_code(KC_LCMD);
                 register_code(KC_H);
@@ -1028,7 +1038,7 @@ bool process_record_kb(uint16_t keycode, keyrecord_t *record) {
             }
             return true;
         } break;
-        case HS_DESK: { 
+        case HS_DESK: {
             if (record->event.pressed && !rgbrec_is_started()) {
                 register_code(KC_LCMD);
                 register_code(KC_D);
@@ -1042,34 +1052,34 @@ bool process_record_kb(uint16_t keycode, keyrecord_t *record) {
             if (record->event.pressed) {
                 confinfo.hs_rgb_tog_flag = !confinfo.hs_rgb_tog_flag;
                 eeconfig_confinfo_update();
-            } 
+            }
             return false;
         } break;
-        case MUS_CUT:{ 
+        case MUS_CUT:{
             static bool hs_once_fg = false;
-            if (record->event.pressed && !hs_once_fg) { 
+            if (record->event.pressed && !hs_once_fg) {
                 confinfo.hs_music_cut = true;
                 rgblight_cut_flag     = true;
                 gpio_write_pin_high(HS_MUSIC_CUT_PIN);
 
-                if (music_cut_flag) { 
+                if (music_cut_flag) {
                     music_cut_flag         = false;
                 } else {
-                    gpio_write_pin_high(HS_MUSIC_MODE_PIN); 
+                    gpio_write_pin_high(HS_MUSIC_MODE_PIN);
                     pulse_start_time = timer_read32();
                     pulse_active     = true;
                 }
-                eeconfig_confinfo_update();  
-                hs_once_fg = true;            
+                eeconfig_confinfo_update();
+                hs_once_fg = true;
             } else {
                 hs_once_fg = false;
             }
             return false;
         }break;
-        case MUS_STA: { 
+        case MUS_STA: {
             static bool hs_once_flag = false;
             if (record->event.pressed && !hs_once_flag) {
-                gpio_write_pin_high(HS_MUSIC_MODE_PIN); 
+                gpio_write_pin_high(HS_MUSIC_MODE_PIN);
                 hs_mucis_calibration   = true;
                 mucis_calibration_time = timer_read32();
                 rgb_matrix_blink_set_color(HS_RGB_BLINK_INDEX_MUSIC,0xff,0xff,0xff);
@@ -1086,14 +1096,14 @@ bool process_record_kb(uint16_t keycode, keyrecord_t *record) {
             if (record->event.pressed) {
                 confinfo.hs_led_tog_flag = !confinfo.hs_led_tog_flag;
                 eeconfig_confinfo_update();
-            } 
+            }
             return false;
         } break;
         case RGB_SPI: {
             if (rgbrec_is_started()) return false;
             if (record->event.pressed) {
                 if (rgb_matrix_get_speed() >= (55 + RGB_MATRIX_SPD_STEP * 4)) {
-                    rgb_matrix_blink_set_remain_time(HS_RGB_BLINK_INDEX_SPD, 0); 
+                    rgb_matrix_blink_set_remain_time(HS_RGB_BLINK_INDEX_SPD, 0);
                     rgb_matrix_blink_set_interval_times(HS_RGB_BLINK_INDEX_SPI, 250, 3);
                     rgb_matrix_blink_set(HS_RGB_BLINK_INDEX_SPI);
                 }
@@ -1103,7 +1113,7 @@ bool process_record_kb(uint16_t keycode, keyrecord_t *record) {
             if (rgbrec_is_started()) return false;
             if (!record->event.pressed) {
                 if (rgb_matrix_get_speed() <= (55 + RGB_MATRIX_SPD_STEP*1)) {
-                    rgb_matrix_blink_set_remain_time(HS_RGB_BLINK_INDEX_SPI, 0); 
+                    rgb_matrix_blink_set_remain_time(HS_RGB_BLINK_INDEX_SPI, 0);
                     rgb_matrix_blink_set_interval_times(HS_RGB_BLINK_INDEX_SPD, 250, 3);
                     rgb_matrix_blink_set(HS_RGB_BLINK_INDEX_SPD);
                     rgb_matrix_set_speed(55 + (RGB_MATRIX_SPD_STEP*0));
@@ -1115,7 +1125,7 @@ bool process_record_kb(uint16_t keycode, keyrecord_t *record) {
             if (rgbrec_is_started()) return false;
             if (record->event.pressed) {
                 if (rgb_matrix_get_val() >= (RGB_MATRIX_MAXIMUM_BRIGHTNESS - RGB_MATRIX_VAL_STEP)) {
-                    rgb_matrix_blink_set_remain_time(HS_RGB_BLINK_INDEX_VAD, 0); 
+                    rgb_matrix_blink_set_remain_time(HS_RGB_BLINK_INDEX_VAD, 0);
                     rgb_matrix_blink_set_interval_times(HS_RGB_BLINK_INDEX_VAI, 250, 3);
                     rgb_matrix_blink_set(HS_RGB_BLINK_INDEX_VAI);
                     start_hsv.v = RGB_MATRIX_MAXIMUM_BRIGHTNESS;
@@ -1128,7 +1138,7 @@ bool process_record_kb(uint16_t keycode, keyrecord_t *record) {
             if (rgbrec_is_started()) return false;
             if (record->event.pressed) {
                 if (rgb_matrix_get_val() <= RGB_MATRIX_VAL_STEP) {
-                    rgb_matrix_blink_set_remain_time(HS_RGB_BLINK_INDEX_VAI, 0); 
+                    rgb_matrix_blink_set_remain_time(HS_RGB_BLINK_INDEX_VAI, 0);
                     rgb_matrix_blink_set_interval_times(HS_RGB_BLINK_INDEX_VAD, 250, 3);
                     rgb_matrix_blink_set(HS_RGB_BLINK_INDEX_VAD);
                     if (!(host_keyboard_led_state().caps_lock)) {
@@ -1195,7 +1205,7 @@ bool process_record_kb(uint16_t keycode, keyrecord_t *record) {
             }
 
             return false;
-        } break;       
+        } break;
         case RP_P0: {
             if (record->event.pressed) {
                 rgbrec_end(confinfo.record_channel,false);
@@ -1473,7 +1483,7 @@ bool hs_reset_settings_user(void) {
     return true;
 }
 
-bool previous_matrix[MATRIX_ROWS][MATRIX_COLS] = {0};  
+bool previous_matrix[MATRIX_ROWS][MATRIX_COLS] = {0};
 
 void hs_matrix_loop(void) {
     if (!hs_frequency_test) return;
@@ -1484,16 +1494,16 @@ void hs_matrix_loop(void) {
 
             if (is_on_now && !previous_matrix[row][col]) {
 
-                if (row == 0 && col == 1) { 
+                if (row == 0 && col == 1) {
                     md_send_devctrl(0x60);
                     md_rf_send_carrier(0, 5, 0x01);
-                } else if (row == 0 && col == 2) { 
+                } else if (row == 0 && col == 2) {
                     md_send_devctrl(0x60);
                     md_rf_send_carrier(19, 5, 0x01);
-                } else if (row == 0 && col == 3) { 
+                } else if (row == 0 && col == 3) {
                     md_send_devctrl(0x60);
                     md_rf_send_carrier(39, 5, 0x01);
-                } else if (row == 0 && col == 4) { 
+                } else if (row == 0 && col == 4) {
                     md_rf_send_stop();
                 }
             }
@@ -1506,7 +1516,7 @@ void hs_matrix_loop(void) {
 void housekeeping_task_user(void) { // loop
     uint8_t hs_now_mode;
     static uint32_t hs_current_time;
-    
+
     charging_state = readPin(HS_BAT_CABLE_PIN);
 
     bat_full_flag = readPin(BAT_FULL_PIN);
@@ -1534,36 +1544,36 @@ void housekeeping_task_user(void) { // loop
     }
 
     if (pulse_active && timer_elapsed32(pulse_start_time) >= HS_MUSIC_DEFAULT_TIMER) {
-        gpio_write_pin_low(HS_MUSIC_MODE_PIN);  
+        gpio_write_pin_low(HS_MUSIC_MODE_PIN);
         pulse_active = false;
         pulse_start_time = timer_read32();
     }
-    
-    if (hs_mucis_calibration && timer_elapsed32(mucis_calibration_time) >= HS_MUSIC_CALIBRATION_TIMER) { 
-        gpio_write_pin_low(HS_MUSIC_MODE_PIN); 
+
+    if (hs_mucis_calibration && timer_elapsed32(mucis_calibration_time) >= HS_MUSIC_CALIBRATION_TIMER) {
+        gpio_write_pin_low(HS_MUSIC_MODE_PIN);
         hs_mucis_calibration = false;
         mucis_calibration_time = timer_read32();
     }
 
     static uint8_t bat_once_flag = false;
-    if (!bat_once_flag) { 
+    if (!bat_once_flag) {
         if (keymap_is_mac_system()) {
-            md_send_devctrl_bat(0x80); 
+            md_send_devctrl_bat(0x80);
         } else {
-            md_send_devctrl_bat(0x81); 
+            md_send_devctrl_bat(0x81);
         }
         bat_once_flag = true;
     }
 
     /* Set the sleep state of wireless mode */
-    static uint8_t last_devs_mode = 0xFF; 
+    static uint8_t last_devs_mode = 0xFF;
     if (wireless_get_current_devs() != last_devs_mode) {
-        last_devs_mode = wireless_get_current_devs(); 
-        
+        last_devs_mode = wireless_get_current_devs();
+
         if (wireless_get_current_devs() == DEVS_2G4) {
-            md_send_devctrl(0xFF); 
+            md_send_devctrl(0xFF);
         } else {
-            md_send_devctrl(0xFF); 
+            md_send_devctrl(0xFF);
         }
     }
 
@@ -1580,7 +1590,7 @@ void housekeeping_task_user(void) { // loop
                     rgb_matrix_set_color(HS_MATRIX_BLINK_INDEX_BAT, 0x00, 0x00, 0x00);
                 } else {
                     rgb_matrix_set_color(HS_MATRIX_BLINK_INDEX_BAT, 0xff, 0x00, 0x00);
-                } 
+                }
             } else {
                 hs_charing_filp = true;
             }
@@ -1588,8 +1598,8 @@ void housekeeping_task_user(void) { // loop
     }
 }
 
-#define WINDOW_SIZE 5  
-#define DELAY_TIME 50  
+#define WINDOW_SIZE 5
+#define DELAY_TIME 50
 void lightUpRainbowWindow(int startIndex);
 bool rgb_matrix_indicators_advanced_kb(uint8_t led_min, uint8_t led_max) {
     if (!start_paoma_flag) {
@@ -1648,7 +1658,7 @@ bool rgb_matrix_indicators_advanced_kb(uint8_t led_min, uint8_t led_max) {
                 if (host_keyboard_led_state().caps_lock) {
                     rgb_matrix_set_color(HS_RGB_INDEX_CAPS,0xff, 0xff, 0xff);
                 }
-            } 
+            }
 
             if (!keymap_is_mac_system()) {
                 static uint8_t last_win_state = 0xff;
@@ -1662,7 +1672,7 @@ bool rgb_matrix_indicators_advanced_kb(uint8_t led_min, uint8_t led_max) {
 
             if (keymap_config.no_gui && !keymap_is_mac_system()){
                 rgb_matrix_set_color(HS_RGB_INDEX_WIN_LOCK,0xff,0xff,0xff);
-            } 
+            }
 
             if (rgb_matrix_get_mode() != 31 && rgb_matrix_get_mode() != 44 &&
                 rgb_matrix_get_mode() != 36 && rgb_matrix_get_mode() != 37 &&
@@ -1677,7 +1687,7 @@ bool rgb_matrix_indicators_advanced_kb(uint8_t led_min, uint8_t led_max) {
             rgb_matrix_set_color(HS_RGB_BLINK_INDEX_FREQ, RGB_WHITE);
         }
 
-#ifdef WIRELESS_ENABLE 
+#ifdef WIRELESS_ENABLE
         hs_rgb_blink_hook_user();
         if (wireless_get_current_devs() != DEVS_USB) {
             if (!linker_blink) {
@@ -1696,7 +1706,7 @@ bool rgb_matrix_indicators_advanced_kb(uint8_t led_min, uint8_t led_max) {
     if (start_paoma_flag) {
         static uint8_t led_start = 0;
         if (led_start < (RGB_MATRIX_LED_COUNT - RGBLED_NUM - WINDOW_SIZE)) {
-            rgb_matrix_set_color_all(0x00, 0x00, 0x00); // ÇåÆÁ
+            rgb_matrix_set_color_all(0x00, 0x00, 0x00); // Ã‡Ã¥Ã†Ã
             static uint32_t time_delay = 0;
             if (timer_elapsed32(time_delay) > DELAY_TIME) {
                 time_delay = timer_read32();
@@ -1722,7 +1732,7 @@ uint8_t hs_rgb_buff_index[(RGB_MATRIX_LED_COUNT - RGBLED_NUM)] = {
 void lightUpRainbowWindow(int startIndex) {
     for (int i = 0; i < WINDOW_SIZE; i++) {
         int led_index = hs_rgb_buff_index[startIndex + i];
-        uint8_t hue = (startIndex + i) * 10; 
+        uint8_t hue = (startIndex + i) * 10;
         HSV hsv = { .h = hue % 256, .s = 255, .v = 255 };
         RGB rgb = hsv_to_rgb(hsv);
         rgb_matrix_set_color(led_index, rgb.r, rgb.g, rgb.b);
@@ -1731,7 +1741,7 @@ void lightUpRainbowWindow(int startIndex) {
 
 void hs_reset_settings(void) {
     eeconfig_init();
-    
+
 #ifdef RGBLIGHT_ENABLE
     extern void rgblight_init(void);
     is_rgblight_initialized = false;
@@ -1758,7 +1768,7 @@ void lpwr_wakeup_hook(void) { // awake
         restart_usb_driver(&USBD1);
         wireless_devs_change(!DEVS_USB, DEVS_USB, false);
     }
-    
+
     hs_mode_scan(false, confinfo.devs, confinfo.last_btdevs);
 #ifdef LED_POWER_EN_PIN
     gpio_write_pin_high(LED_POWER_EN_PIN);
@@ -1791,13 +1801,13 @@ void lpwr_wakeup_hook(void) { // awake
 }
 
 void matrix_init_user(void) {
-    
+
     for (uint8_t row = 0; row < MATRIX_ROWS; row++) {
         for (uint8_t col = 0; col < MATRIX_COLS; col++) {
             if (matrix_is_on(row, col)) {
 
                 if (row == 5 && col == 0) {
-                    hs_frequency_test = true; 
+                    hs_frequency_test = true;
                 }
             }
         }
@@ -1830,22 +1840,22 @@ void hs_rl_brightness_switch(void) {
     }
 }
 
-void hs_rgb_blink_hook_user(void) { 
-    if (wireless_get_current_devs() == DEVS_USB) { 
+void hs_rgb_blink_hook_user(void) {
+    if (wireless_get_current_devs() == DEVS_USB) {
         return;
-    } 
+    }
 
     if (*md_getp_state() == MD_STATE_CONNECTED) {
         linker_ok = true;
         linker_time = timer_read32();
     } else {
-        if (linker_ok) { 
+        if (linker_ok) {
             linker_blink = true;
             if (timer_elapsed32(linker_time) > 2000) {
                 linker_ok = false;
-            } 
+            }
         } else {
             linker_blink = false;
         }
-    }    
+    }
 }

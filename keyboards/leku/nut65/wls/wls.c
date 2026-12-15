@@ -85,6 +85,10 @@ uint32_t hs_rgb_blink_get_timer(void) {
 extern bool state;
 
 bool hs_rgb_blink_hook() {
+    if (wireless_get_current_devs() == DEVS_USB) {
+        return false;
+    }
+
     static uint8_t last_status;
     uint32_t timeout = 0;
     static bool hs_connect = false;
@@ -158,7 +162,8 @@ bool hs_rgb_blink_hook() {
             if (hs_rgb_blink_get_timer() == 0x00) {
                 hs_rgb_blink_set_timer(timer_read32());
             } else {
-                if (timer_elapsed32(hs_rgb_blink_get_timer()) >= timeout && !rgbrec_is_started()) {
+                //if (timer_elapsed32(hs_rgb_blink_get_timer()) >= timeout && !rgbrec_is_started()) {
+                if (timeout > 0 && timer_elapsed32(hs_rgb_blink_get_timer()) >= timeout && !rgbrec_is_started()) {
                     hs_rgb_blink_set_timer(timer_read32());
                     // clear_keyboard();
                     lpwr_set_timeout_manual(true);
