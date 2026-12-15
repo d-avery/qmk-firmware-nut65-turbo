@@ -59,3 +59,30 @@ Load [`NUT65.json`](NUT65.json) in VIA's **Design** tab (with V3 definitions ena
 | `Caps Lock + RShift + 1` | Clear EEPROM / Reset Settings (hold 3 s) |
 | `Caps Lock + RShift + D` | Toggle Low-Latency Debounce (hold 3 s) |
 | `Caps Lock + RShift + N` | Toggle NKRO |
+
+## Linux 2.4G NKRO Fix (`hid-bpf`)
+
+Full NKRO works out of the box in USB wired mode. In 2.4G wireless mode, the dongle exposes a dedicated 120-bit NKRO interface, but its closed-source firmware mistakenly declares the 1-bit key bitmap as `Input (Data, Array)` (`81 00`) instead of `Input (Data, Variable)` (`81 02`). Linux's `hid-input` strictly follows the USB HID spec and drops keys 7+ on that interface.
+
+[`hid-bpf/0010-Weikav__NUT65-2g4-nkro.bpf.c`](hid-bpf/0010-Weikav__NUT65-2g4-nkro.bpf.c) is a Linux HID-BPF fixup (for kernel 6.11+ with [`udev-hid-bpf`](https://gitlab.freedesktop.org/libevdev/udev-hid-bpf)) that patches only that specific 43-byte 2.4G NKRO descriptor on hotplug (`81 00` → `81 02` and Usage Max `0x7C` → `0x77`), leaving the 6KRO, VIA Raw HID, and USB wired interfaces untouched.
+
+### Installing the `hid-bpf` Fixup
+
+1. Clone and build [`udev-hid-bpf`](https://gitlab.freedesktop.org/libevdev/udev-hid-bpf) (requires `clang`, `bpftool`, and `meson`/`cargo`):
+   ```sh
+   git clone https://gitlab.freedesktop.org/libevdev/udev-hid-bpf.git
+   cp keyboards/leku/nut65/hid-bpf/0010-Weikav__NUT65-2g4-nkro.bpf.c udev-hid-bpf/src/bpf/testing/
+   cd udev-hid-bpf
+   meson setup builddir
+   ninja -C builddir
+   ```
+2. Install the compiled BPF object and udev rules (or install just the `.bpf.o` into `/etc/udev-hid-bpf/` if `udev-hid-bpf` is already installed on your system):
+   ```sh
+   sudo ninja -C builddir install
+   sudo udevadm control --reload-rules
+   ```
+3. Unplug and replug the 2.4G dongle. You can verify the patch is active with:
+   ```sh
+   sudo grep -l "95 78 75 01 81 02" /sys/kernel/debug/hid/*342D:E51A*/rdesc
+   ```
+   Full NKRO should now work in 2.4G wireless mode.
