@@ -73,32 +73,17 @@ void wireless_send_nkro(report_nkro_t *report) {
     }
 
     if (report != NULL) {
-        report_nkro_t temp_report_nkro = *report;
-        uint8_t key_count              = 0;
+        temp_report_keyboard.mods = report->mods;
 
-        temp_report_keyboard.mods = temp_report_nkro.mods;
-        for (uint8_t i = 0; i < NKRO_REPORT_BITS; i++) {
-            key_count += __builtin_popcount(temp_report_nkro.bits[i]);
-        }
-
-        // find key up and del it.
-        for (uint8_t i = 0; i < KEYBOARD_REPORT_KEYS && temp_report_keyboard.keys[i]; i++) {
-            uint8_t usageid = 0x00;
-            uint8_t n;
-
-            for (uint8_t c = 0; c < key_count; c++) {
-                for (n = 0; n < NKRO_REPORT_BITS && !temp_report_nkro.bits[n]; n++) {}
-                usageid = (n << 3) | biton(temp_report_nkro.bits[n]);
-#ifdef NKRO_ENABLE
-                del_key_bit(&temp_report_nkro, usageid);
-#endif
-                if (usageid == temp_report_keyboard.keys[i]) {
-                    break;
+        /* Clear any keys in the 6KRO report that are no longer pressed. */
+        for (uint8_t i = 0; i < KEYBOARD_REPORT_KEYS; i++) {
+            uint8_t key = temp_report_keyboard.keys[i];
+            if (key != 0x00) {
+                uint8_t byte_idx = key >> 3;
+                uint8_t bit_mask = (uint8_t)(1U << (key & 0x07));
+                if (byte_idx >= NKRO_REPORT_BITS || !(report->bits[byte_idx] & bit_mask)) {
+                    temp_report_keyboard.keys[i] = 0x00;
                 }
-            }
-
-            if (usageid != temp_report_keyboard.keys[i]) {
-                temp_report_keyboard.keys[i] = 0x00;
             }
         }
 
@@ -106,31 +91,33 @@ void wireless_send_nkro(report_nkro_t *report) {
          * Use NKRO for sending when more than 6 keys are pressed
          * to solve the issue of the lack of a protocol flag in wireless mode.
          */
+        for (uint8_t byte_idx = 0; byte_idx < NKRO_REPORT_BITS; byte_idx++) {
+            uint8_t bits = report->bits[byte_idx];
+            while (bits) {
+                uint8_t bit     = (uint8_t)__builtin_ctz(bits);
+                uint8_t usageid = (uint8_t)((byte_idx << 3) | bit);
+                bits &= (uint8_t)(bits - 1);
 
-        temp_report_nkro = *report;
-
-        for (uint8_t i = 0; i < key_count; i++) {
-            uint8_t usageid;
-            uint8_t idx, n = 0;
-
-            for (n = 0; n < NKRO_REPORT_BITS && !temp_report_nkro.bits[n]; n++) {}
-            usageid = (n << 3) | biton(temp_report_nkro.bits[n]);
-#ifdef NKRO_ENABLE
-            del_key_bit(&temp_report_nkro, usageid);
-#endif
-
-            for (idx = 0; idx < KEYBOARD_REPORT_KEYS; idx++) {
-                if (temp_report_keyboard.keys[idx] == usageid) {
-                    break;
+                /* Skip if already tracked in the 6KRO report */
+                uint8_t idx;
+                for (idx = 0; idx < KEYBOARD_REPORT_KEYS; idx++) {
+                    if (temp_report_keyboard.keys[idx] == usageid) {
+                        break;
+                    }
                 }
-                if (temp_report_keyboard.keys[idx] == 0x00) {
-                    temp_report_keyboard.keys[idx] = usageid;
-                    break;
+                /* Otherwise place into the first free 6KRO slot */
+                if (idx == KEYBOARD_REPORT_KEYS) {
+                    for (idx = 0; idx < KEYBOARD_REPORT_KEYS; idx++) {
+                        if (temp_report_keyboard.keys[idx] == 0x00) {
+                            temp_report_keyboard.keys[idx] = usageid;
+                            break;
+                        }
+                    }
                 }
-            }
-
-            if (idx == KEYBOARD_REPORT_KEYS && (usageid < (MD_SND_CMD_NKRO_LEN * 8))) {
-                wls_report_nkro[usageid / 8] |= 0x01 << (usageid % 8);
+                /* 7th+ simultaneous key overflows to the wireless NKRO bitmap */
+                if (idx == KEYBOARD_REPORT_KEYS && (usageid < (MD_SND_CMD_NKRO_LEN * 8))) {
+                    wls_report_nkro[usageid >> 3] |= (uint8_t)(1U << (usageid & 0x07));
+                }
             }
         }
     } else {
