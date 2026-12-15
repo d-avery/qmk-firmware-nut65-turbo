@@ -174,15 +174,23 @@ void lightbar_render(uint8_t led_min, uint8_t led_max) {
             return;
         }
         /* QMK RGB Matrix already rendered the active backlight effect onto
-         * LEDs 71..150 (LED_FLAG_UNDERGLOW). Scale by the bar's brightness
-         * cap so 80 LEDs stay within a safe power envelope. */
+         * LEDs 71..150 (LED_FLAG_UNDERGLOW) scaled by Backlight brightness (bm_v).
+         * Rescale from bm_v to the lightbar's own brightness (val) so changing
+         * Backlight brightness does not affect the Front Light Bar. */
         extern rgb_led_t rgb_matrix_ws2812_array[RGB_MATRIX_LED_COUNT];
-        uint8_t          scale = scale8(lb_cfg.val, (uint8_t)((uint16_t)LIGHTBAR_MAX_BRIGHTNESS * 255 / RGB_MATRIX_MAXIMUM_BRIGHTNESS));
-        for (uint8_t i = start; i < end; i++) {
-            uint8_t r = scale8(rgb_matrix_ws2812_array[i].r, scale);
-            uint8_t g = scale8(rgb_matrix_ws2812_array[i].g, scale);
-            uint8_t b = scale8(rgb_matrix_ws2812_array[i].b, scale);
-            lightbar_set_led_safe(i, r, g, b);
+        uint8_t          bm_v = rgb_matrix_get_val();
+        if (bm_v > 0) {
+            for (uint8_t i = start; i < end; i++) {
+                uint32_t r = ((uint32_t)rgb_matrix_ws2812_array[i].r * val + bm_v / 2) / bm_v;
+                uint32_t g = ((uint32_t)rgb_matrix_ws2812_array[i].g * val + bm_v / 2) / bm_v;
+                uint32_t b = ((uint32_t)rgb_matrix_ws2812_array[i].b * val + bm_v / 2) / bm_v;
+                lightbar_set_led_safe(i, r > 255 ? 255 : (uint8_t)r, g > 255 ? 255 : (uint8_t)g, b > 255 ? 255 : (uint8_t)b);
+            }
+        } else {
+            RGB rgb = hsv_to_rgb((HSV){.h = rgb_matrix_get_hue(), .s = rgb_matrix_get_sat(), .v = val});
+            for (uint8_t i = start; i < end; i++) {
+                lightbar_set_led_safe(i, rgb.r, rgb.g, rgb.b);
+            }
         }
         return;
     }
@@ -216,7 +224,7 @@ void lightbar_render(uint8_t led_min, uint8_t led_max) {
         case LB_MODE_RAINBOW_LR: {
             for (uint8_t i = start; i < end; i++) {
                 uint8_t pos = i - LIGHTBAR_LED_START;
-                uint8_t hue = (uint8_t)(time + (uint16_t)pos * 256 / LIGHTBAR_LED_COUNT);
+                uint8_t hue = (uint8_t)(time - (uint16_t)pos * 256 / LIGHTBAR_LED_COUNT);
                 RGB     rgb = hsv_to_rgb((HSV){.h = hue, .s = lb_cfg.sat, .v = val});
                 lightbar_set_led_safe(i, rgb.r, rgb.g, rgb.b);
             }
@@ -224,7 +232,7 @@ void lightbar_render(uint8_t led_min, uint8_t led_max) {
 
         case LB_MODE_RAINBOW_RL: {
             for (uint8_t i = start; i < end; i++) {
-                uint8_t pos = (LIGHTBAR_LED_COUNT - 1) - (i - LIGHTBAR_LED_START);
+                uint8_t pos = i - LIGHTBAR_LED_START;
                 uint8_t hue = (uint8_t)(time + (uint16_t)pos * 256 / LIGHTBAR_LED_COUNT);
                 RGB     rgb = hsv_to_rgb((HSV){.h = hue, .s = lb_cfg.sat, .v = val});
                 lightbar_set_led_safe(i, rgb.r, rgb.g, rgb.b);
@@ -236,7 +244,7 @@ void lightbar_render(uint8_t led_min, uint8_t led_max) {
             for (uint8_t i = start; i < end; i++) {
                 uint8_t pos  = i - LIGHTBAR_LED_START;
                 uint8_t dist = (pos > center) ? (pos - center) : (center - pos);
-                uint8_t hue  = (uint8_t)(time + (uint16_t)dist * 512 / LIGHTBAR_LED_COUNT);
+                uint8_t hue  = (uint8_t)(time - (uint16_t)dist * 512 / LIGHTBAR_LED_COUNT);
                 RGB     rgb  = hsv_to_rgb((HSV){.h = hue, .s = lb_cfg.sat, .v = val});
                 lightbar_set_led_safe(i, rgb.r, rgb.g, rgb.b);
             }

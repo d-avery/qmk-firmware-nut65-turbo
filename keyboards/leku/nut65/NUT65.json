@@ -166,7 +166,6 @@
     {"name": "Swap Num/F Row", "title": "Toggle Number / Function Row", "shortName": "FTOG"},
     {"name": "Indicator LED", "title": "Toggle Battery Indicator LED", "shortName": "LED_TOG"},
     {"name": "Low Latency", "title": "Toggle Low-Latency Debounce (hold 3s)", "shortName": "DEB_TOG"},
-    {"name": "Win/Mac Switch", "title": "Switch Windows / Mac Mode (hold 3s)", "shortName": "SYS_CUT"},
     {"name": "Light Bar Toggle", "title": "Toggle Front Light Bar", "shortName": "LB_TOG"},
     {"name": "Light Bar Mode", "title": "Cycle Front Light Bar Effect", "shortName": "LB_MOD"},
     {"name": "Light Bar Hue", "title": "Step Front Light Bar Hue", "shortName": "LB_HUI"},

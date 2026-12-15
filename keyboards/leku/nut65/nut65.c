@@ -13,16 +13,11 @@
 #endif
 
 enum layers {
-    _BL = 0,
-    _FL,
-    _MBL,
-    _MFL,
-    _DEFA,
-};
-
-enum hs_layer_choose {
-    HS_WIN_BASE = _BL,
-    HS_MAC_BASE = _MBL,
+    _BASE = 0,
+    _FN,
+    _CAPS,
+    _EXTRA,
+    _UTIL,
 };
 
 #define CONFINFO_MAGIC 0xA5
@@ -51,8 +46,6 @@ static confinfo_t confinfo;
 static bool       confinfo_dirty       = false;
 static uint32_t   confinfo_dirty_timer = 0;
 
-#define keymap_is_mac_system() (get_highest_layer(default_layer_state) == _MBL)
-
 uint32_t        post_init_timer       = 0x00;
 bool            charging_state        = false;
 bool            bat_full_flag         = false;
@@ -61,7 +54,6 @@ bool            test_white_light_flag = false;
 uint8_t         test_color_cnt        = 0;
 bool            lower_sleep           = false;
 bool            bat_query_flag        = false;
-uint8_t         hs_layer_cnt          = HS_WIN_BASE;
 uint16_t        hs_deb                = DEBOUNCE;
 bool            start_paoma_flag      = true;
 
@@ -83,7 +75,6 @@ blink_rgb_t blink_rgbs[RGB_MATRIX_BLINK_COUNT] = {
     {.index = HS_RGB_BLINK_INDEX_VAD, .interval = 250, .times = 1, .color = {.r = 0xFF, .g = 0xFF, .b = 0xFF}, .blink_cb = NULL},
     {.index = HS_RGB_BLINK_INDEX_SPI, .interval = 250, .times = 1, .color = {.r = 0xFF, .g = 0xFF, .b = 0xFF}, .blink_cb = NULL},
     {.index = HS_RGB_BLINK_INDEX_SPD, .interval = 250, .times = 1, .color = {.r = 0xFF, .g = 0xFF, .b = 0xFF}, .blink_cb = NULL},
-    {.index = HS_RGB_BLINK_INDEX_SYS_TEM, .interval = 250, .times = 1, .color = {.r = 0xFF, .g = 0xFF, .b = 0xFF}, .blink_cb = NULL},
     {.index = HS_RGB_BLINK_INDEX_DEB, .interval = 250, .times = 1, .color = {.r = 0xFF, .g = 0xFF, .b = 0xFF}, .blink_cb = NULL},
     {.index = RGB_MATRIX_BLINK_INDEX_BAT, .interval = 500, .times = 0xFF, .color = {.r = 0x00, .g = 0x00, .b = 0x00}, .blink_cb = bat_indicators_hook},
     {.index = RGB_MATRIX_BLINK_INDEX_ALL, .interval = 250, .times = 3, .color = {.r = WIITE_B, .g = 0x00, .b = 0x00}, .blink_cb = nkr_indicators_hook},
@@ -230,14 +221,7 @@ void eeconfig_confinfo_default(void) {
 
     eeconfig_confinfo_update();
 
-    switch (hs_layer_cnt) {
-        case HS_WIN_BASE:
-            set_single_persistent_default_layer(_BL);
-            break;
-        case HS_MAC_BASE:
-            set_single_persistent_default_layer(_MBL);
-            break;
-    }
+    set_single_persistent_default_layer(_BASE);
     layer_move(0);
 
 #if defined(NKRO_ENABLE) && defined(FORCE_NKRO)
@@ -433,22 +417,6 @@ uint32_t wls_process_long_press(uint32_t trigger_time, void *cb_arg) {
                 hs_rgb_blink_set_timer(timer_read32());
             }
         } break;
-        case SYS_CUT: {
-            if (keymap_is_mac_system()) {
-                set_single_persistent_default_layer(_BL);
-                layer_move(0);
-                rgb_matrix_blink_set_color(HS_RGB_BLINK_INDEX_SYS_TEM, 0x00, 0x00, 0xFF);
-                md_send_devctrl_bat(0x81);
-            } else {
-                set_single_persistent_default_layer(_MBL);
-                layer_move(0);
-                rgb_matrix_blink_set_color(HS_RGB_BLINK_INDEX_SYS_TEM, 0xFF, 0xFF, 0xFF);
-                md_send_devctrl_bat(0x80);
-            }
-            rgb_matrix_blink_set_remain_time(HS_RGB_BLINK_INDEX_SYS_TEM, 0);
-            rgb_matrix_blink_set_interval_times(HS_RGB_BLINK_INDEX_SYS_TEM, 250, 3);
-            rgb_matrix_blink_set(HS_RGB_BLINK_INDEX_SYS_TEM);
-        } break;
         case DEB_TOG: {
             hs_set_low_latency(!hs_get_low_latency());
             if (hs_get_low_latency()) {
@@ -493,7 +461,6 @@ bool process_record_wls(uint16_t keycode, keyrecord_t *record) {
         } while (false)
 
     switch (keycode) {
-        case SYS_CUT:
         case DEB_TOG: {
             WLS_KEYCODE_EXEC(wireless_get_current_devs());
         } break;
@@ -581,50 +548,42 @@ bool process_record_wls(uint16_t keycode, keyrecord_t *record) {
 }
 #endif
 
-static void handle_key_with_layer(uint16_t normal_code, uint16_t mac_code, uint16_t win_code, keyrecord_t *record) {
-    if (confinfo.f_layer_swap) {
-        uint16_t target_code = keymap_is_mac_system() ? mac_code : win_code;
-        if (record->event.pressed) {
-            register_code(target_code);
-        } else {
-            unregister_code(target_code);
-        }
+static void handle_key_with_layer(uint16_t normal_code, uint16_t alt_code, keyrecord_t *record) {
+    uint16_t target_code = confinfo.f_layer_swap ? alt_code : normal_code;
+    if (record->event.pressed) {
+        register_code(target_code);
     } else {
-        if (record->event.pressed) {
-            register_code(normal_code);
-        } else {
-            unregister_code(normal_code);
-        }
+        unregister_code(target_code);
     }
 }
 
 static bool hs_process_f_layer(uint16_t keycode, keyrecord_t *record) {
     switch (keycode) {
-        case KC_1:    handle_key_with_layer(KC_1, KC_BRID, KC_F1, record); return false;
-        case KC_2:    handle_key_with_layer(KC_2, KC_BRIU, KC_F2, record); return false;
-        case KC_3:    handle_key_with_layer(KC_3, KC_MCTL, KC_F3, record); return false;
-        case KC_4:    handle_key_with_layer(KC_4, KC_LPAD, KC_F4, record); return false;
-        case KC_5:    handle_key_with_layer(KC_5, KC_F5,   KC_F5, record); return false;
-        case KC_6:    handle_key_with_layer(KC_6, KC_F6,   KC_F6, record); return false;
-        case KC_7:    handle_key_with_layer(KC_7, KC_MPRV, KC_F7, record); return false;
-        case KC_8:    handle_key_with_layer(KC_8, KC_MPLY, KC_F8, record); return false;
-        case KC_9:    handle_key_with_layer(KC_9, KC_MNXT, KC_F9, record); return false;
-        case KC_0:    handle_key_with_layer(KC_0, KC_MUTE, KC_F10, record); return false;
-        case KC_MINS: handle_key_with_layer(KC_MINS, KC_VOLD, KC_F11, record); return false;
-        case KC_EQL:  handle_key_with_layer(KC_EQL,  KC_VOLU, KC_F12, record); return false;
+        case KC_1:    handle_key_with_layer(KC_1, KC_F1, record); return false;
+        case KC_2:    handle_key_with_layer(KC_2, KC_F2, record); return false;
+        case KC_3:    handle_key_with_layer(KC_3, KC_F3, record); return false;
+        case KC_4:    handle_key_with_layer(KC_4, KC_F4, record); return false;
+        case KC_5:    handle_key_with_layer(KC_5, KC_F5, record); return false;
+        case KC_6:    handle_key_with_layer(KC_6, KC_F6, record); return false;
+        case KC_7:    handle_key_with_layer(KC_7, KC_F7, record); return false;
+        case KC_8:    handle_key_with_layer(KC_8, KC_F8, record); return false;
+        case KC_9:    handle_key_with_layer(KC_9, KC_F9, record); return false;
+        case KC_0:    handle_key_with_layer(KC_0, KC_F10, record); return false;
+        case KC_MINS: handle_key_with_layer(KC_MINS, KC_F11, record); return false;
+        case KC_EQL:  handle_key_with_layer(KC_EQL, KC_F12, record); return false;
 
-        case KC_F1:   handle_key_with_layer(KC_F1,  KC_F1,  KC_MYCM, record); return false;
-        case KC_F2:   handle_key_with_layer(KC_F2,  KC_F2,  KC_WHOM, record); return false;
-        case KC_F3:   handle_key_with_layer(KC_F3,  KC_F3,  KC_MAIL, record); return false;
-        case KC_F4:   handle_key_with_layer(KC_F4,  KC_F4,  KC_CALC, record); return false;
-        case KC_F5:   handle_key_with_layer(KC_F5,  KC_F5,  KC_MSEL, record); return false;
-        case KC_F6:   handle_key_with_layer(KC_F6,  KC_F6,  KC_MSTP, record); return false;
-        case KC_F7:   handle_key_with_layer(KC_F7,  KC_F7,  KC_MPRV, record); return false;
-        case KC_F8:   handle_key_with_layer(KC_F8,  KC_F8,  KC_MPLY, record); return false;
-        case KC_F9:   handle_key_with_layer(KC_F9,  KC_F9,  KC_MNXT, record); return false;
-        case KC_F10:  handle_key_with_layer(KC_F10, KC_F10, KC_MUTE, record); return false;
-        case KC_F11:  handle_key_with_layer(KC_F11, KC_F11, KC_VOLD, record); return false;
-        case KC_F12:  handle_key_with_layer(KC_F12, KC_F12, KC_VOLU, record); return false;
+        case KC_F1:   handle_key_with_layer(KC_F1,  KC_MYCM, record); return false;
+        case KC_F2:   handle_key_with_layer(KC_F2,  KC_WHOM, record); return false;
+        case KC_F3:   handle_key_with_layer(KC_F3,  KC_MAIL, record); return false;
+        case KC_F4:   handle_key_with_layer(KC_F4,  KC_CALC, record); return false;
+        case KC_F5:   handle_key_with_layer(KC_F5,  KC_MSEL, record); return false;
+        case KC_F6:   handle_key_with_layer(KC_F6,  KC_MSTP, record); return false;
+        case KC_F7:   handle_key_with_layer(KC_F7,  KC_MPRV, record); return false;
+        case KC_F8:   handle_key_with_layer(KC_F8,  KC_MPLY, record); return false;
+        case KC_F9:   handle_key_with_layer(KC_F9,  KC_MNXT, record); return false;
+        case KC_F10:  handle_key_with_layer(KC_F10, KC_MUTE, record); return false;
+        case KC_F11:  handle_key_with_layer(KC_F11, KC_VOLD, record); return false;
+        case KC_F12:  handle_key_with_layer(KC_F12, KC_VOLU, record); return false;
     }
     return true;
 }
@@ -816,22 +775,6 @@ bool process_record_kb(uint16_t keycode, keyrecord_t *record) {
             return false;
         } break;
 
-        case TO(_BL): {
-            if (record->event.pressed && keymap_is_mac_system()) {
-                set_single_persistent_default_layer(_BL);
-                layer_move(0);
-            }
-            return false;
-        } break;
-
-        case TO(_MBL): {
-            if (record->event.pressed && !keymap_is_mac_system()) {
-                set_single_persistent_default_layer(_MBL);
-                layer_move(0);
-            }
-            return false;
-        } break;
-
         default:
             break;
     }
@@ -1011,18 +954,9 @@ void housekeeping_task_user(void) {
         eeconfig_confinfo_update();
     }
 
-    switch (get_highest_layer(default_layer_state)) {
-        case _BL:
-            hs_layer_cnt = HS_WIN_BASE;
-            break;
-        case _MBL:
-            hs_layer_cnt = HS_MAC_BASE;
-            break;
-    }
-
     static bool bat_once_flag = false;
     if (!bat_once_flag) {
-        md_send_devctrl_bat(keymap_is_mac_system() ? 0x80 : 0x81);
+        md_send_devctrl_bat(0x81);
         bat_once_flag = true;
     }
 }
@@ -1110,8 +1044,8 @@ bool rgb_matrix_indicators_advanced_kb(uint8_t led_min, uint8_t led_max) {
             }
         }
 
-        /* Win Lock indicator (Windows mode only) */
-        if (keymap_config.no_gui && !keymap_is_mac_system()) {
+        /* Win Lock indicator */
+        if (keymap_config.no_gui) {
             RGB_MATRIX_INDICATOR_SET_COLOR(HS_RGB_INDEX_WIN_LOCK, 0xFF, 0xFF, 0xFF);
         }
 

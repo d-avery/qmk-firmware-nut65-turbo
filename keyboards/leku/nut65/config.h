@@ -49,7 +49,7 @@
 /* Status Indicator Lamp */
 #define RGB_MATRIX_BLINK_INDEX_ALL          0xFF
 #define RGB_MATRIX_BLINK_INDEX_BAT          250
-#define RGB_MATRIX_BLINK_COUNT              8
+#define RGB_MATRIX_BLINK_COUNT              7
 
 #define HS_MATRIX_BLINK_INDEX_BAT           7
 #define HS_RGB_INDEX_CAPS                   6
@@ -59,7 +59,6 @@
 #define HS_RGB_BLINK_INDEX_SPI              19
 #define HS_RGB_BLINK_INDEX_SPD              17
 #define HS_RGB_BLINK_INDEX_DEB              36
-#define HS_RGB_BLINK_INDEX_SYS_TEM          26
 
 /* Front Light Bar (80 WS2812 LEDs at indices 71..150)
  * Hardware mux on B6 must stay LOW to route LED data from the main MCU
