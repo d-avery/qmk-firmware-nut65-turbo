@@ -138,7 +138,10 @@ void wireless_send_nkro(report_nkro_t *report) {
     }
 
     // wireless_driver.send_keyboard(&temp_report_keyboard);
-    while(smsg_is_busy()) wireless_task();
+    uint32_t wait_start = sync_timer_read32();
+    while (smsg_is_busy() && sync_timer_elapsed32(wait_start) < 50) {
+        wireless_task();
+    }
     host_keyboard_send(&temp_report_keyboard);
     md_send_nkro(wls_report_nkro);
 }

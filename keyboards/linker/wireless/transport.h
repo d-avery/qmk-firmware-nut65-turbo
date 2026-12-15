@@ -11,6 +11,7 @@ typedef enum {
 
 void wls_transport_enable(bool enable);
 void usb_transport_enable(bool enable);
+void usb_transport_reconnect(void);
 void set_transport(transport_t new_transport);
 transport_t get_transport(void);
 void usb_power_connect(void);

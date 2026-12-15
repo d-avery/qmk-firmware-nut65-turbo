@@ -203,8 +203,7 @@ bool lpwr_is_allow_wakeup_hook(void) __attribute__((weak));
 bool lpwr_is_allow_wakeup_hook(void) {
     if (wireless_get_current_devs() == DEVS_USB && USB_DRIVER.state == USB_STOP)
     {
-        usb_power_connect();
-        restart_usb_driver(&USBD1);
+        usb_transport_reconnect();
         wireless_devs_change(!DEVS_USB, DEVS_USB, false);
     }
     return true;

@@ -1,0 +1,248 @@
+// Copyright 2024 sdk66 (@sdk66)
+// SPDX-License-Identifier: GPL-2.0-or-later
+
+#include "quantum.h"
+#include "lightbar.h"
+#include <lib/lib8tion/lib8tion.h>
+
+#define LIGHTBAR_VAL_STEP 32
+#define LIGHTBAR_HUE_STEP 16
+
+_Static_assert(RGB_MATRIX_LED_COUNT == LIGHTBAR_LED_START + LIGHTBAR_LED_COUNT, "RGB_MATRIX_LED_COUNT mismatch with lightbar bounds");
+
+static lightbar_config_t lb_cfg = {
+    .enable = true,
+    .mode   = LB_MODE_RAINBOW_LR,
+    .hue    = 0,
+    .sat    = 255,
+    .val    = 96,
+    .speed  = 128,
+};
+
+void lightbar_mux_init(void) {
+#ifdef LIGHTBAR_MUSIC_MODE_PIN
+    gpio_set_pin_output(LIGHTBAR_MUSIC_MODE_PIN);
+    gpio_write_pin_low(LIGHTBAR_MUSIC_MODE_PIN);
+#endif
+#ifdef LIGHTBAR_MUX_PIN
+    gpio_set_pin_output(LIGHTBAR_MUX_PIN);
+    gpio_write_pin_low(LIGHTBAR_MUX_PIN);
+#endif
+}
+
+void lightbar_mux_sleep(void) {
+#ifdef LIGHTBAR_MUSIC_MODE_PIN
+    gpio_write_pin_low(LIGHTBAR_MUSIC_MODE_PIN);
+#endif
+#ifdef LIGHTBAR_MUX_PIN
+    gpio_write_pin_low(LIGHTBAR_MUX_PIN);
+#endif
+}
+
+void lightbar_init(const lightbar_config_t *cfg) {
+    if (cfg != NULL) {
+        lb_cfg = *cfg;
+        if (lb_cfg.mode == LB_MODE_OFF || lb_cfg.mode >= LB_MODE_COUNT) {
+            lb_cfg.mode = LB_MODE_RAINBOW_LR;
+        }
+    }
+}
+
+void lightbar_get_config(lightbar_config_t *cfg) {
+    if (cfg != NULL) {
+        *cfg = lb_cfg;
+    }
+}
+
+bool lightbar_is_enabled(void) {
+    return lb_cfg.enable;
+}
+
+void lightbar_set_enable(bool enable) {
+    lb_cfg.enable = enable;
+}
+
+uint8_t lightbar_get_mode(void) {
+    return lb_cfg.enable ? lb_cfg.mode : LB_MODE_OFF;
+}
+
+void lightbar_set_mode(uint8_t mode) {
+    if (mode == LB_MODE_OFF) {
+        lb_cfg.enable = false;
+    } else if (mode < LB_MODE_COUNT) {
+        lb_cfg.enable = true;
+        lb_cfg.mode   = mode;
+    }
+}
+
+uint8_t lightbar_get_hue(void) {
+    return lb_cfg.hue;
+}
+
+uint8_t lightbar_get_sat(void) {
+    return lb_cfg.sat;
+}
+
+void lightbar_set_hs(uint8_t hue, uint8_t sat) {
+    lb_cfg.hue = hue;
+    lb_cfg.sat = sat;
+}
+
+uint8_t lightbar_get_val(void) {
+    return lb_cfg.val;
+}
+
+void lightbar_set_val(uint8_t val) {
+    lb_cfg.val = val;
+}
+
+uint8_t lightbar_get_speed(void) {
+    return lb_cfg.speed;
+}
+
+void lightbar_set_speed(uint8_t speed) {
+    lb_cfg.speed = speed;
+}
+
+void lightbar_toggle(void) {
+    lb_cfg.enable = !lb_cfg.enable;
+}
+
+void lightbar_step_mode(void) {
+    if (!lb_cfg.enable) {
+        lb_cfg.enable = true;
+        return;
+    }
+    lb_cfg.mode++;
+    if (lb_cfg.mode >= LB_MODE_COUNT) {
+        lb_cfg.mode = LB_MODE_SOLID;
+    }
+}
+
+void lightbar_step_hue(void) {
+    lb_cfg.hue += LIGHTBAR_HUE_STEP;
+    lb_cfg.sat = 255;
+}
+
+void lightbar_increase_val(void) {
+    lb_cfg.val = qadd8(lb_cfg.val, LIGHTBAR_VAL_STEP);
+}
+
+void lightbar_decrease_val(void) {
+    lb_cfg.val = qsub8(lb_cfg.val, LIGHTBAR_VAL_STEP);
+}
+
+static uint8_t lightbar_scaled_val(void) {
+    return scale8(lb_cfg.val, LIGHTBAR_MAX_BRIGHTNESS);
+}
+
+/* Enforce stock per-LED current budget: sum(R+G+B) <= 82 (e.g. pure white <= 27/ch,
+ * single primary <= 55). Keeps all 80 LEDs well within USB/battery limits and gives
+ * smoother low-brightness granularity. */
+static inline void lightbar_set_led_safe(uint8_t idx, uint8_t r, uint8_t g, uint8_t b) {
+    uint16_t sum = (uint16_t)r + g + b;
+    const uint16_t max_sum = (LIGHTBAR_MAX_BRIGHTNESS * 3) / 2;
+    if (sum > max_sum) {
+        r = (uint8_t)((uint32_t)r * max_sum / sum);
+        g = (uint8_t)((uint32_t)g * max_sum / sum);
+        b = (uint8_t)((uint32_t)b * max_sum / sum);
+    }
+    rgb_matrix_set_color(idx, r, g, b);
+}
+
+void lightbar_render(uint8_t led_min, uint8_t led_max) {
+    uint8_t start = (led_min > LIGHTBAR_LED_START) ? led_min : LIGHTBAR_LED_START;
+    uint8_t end   = (led_max < RGB_MATRIX_LED_COUNT) ? led_max : RGB_MATRIX_LED_COUNT;
+    if (start >= end) {
+        return;
+    }
+
+    if (!lb_cfg.enable || lb_cfg.mode == LB_MODE_OFF || lb_cfg.val == 0) {
+        for (uint8_t i = start; i < end; i++) {
+            rgb_matrix_set_color(i, 0, 0, 0);
+        }
+        return;
+    }
+
+    uint8_t val = lightbar_scaled_val();
+
+    if (lb_cfg.mode == LB_MODE_SYNC) {
+        if (rgb_matrix_get_flags() == LED_FLAG_NONE) {
+            for (uint8_t i = start; i < end; i++) {
+                rgb_matrix_set_color(i, 0, 0, 0);
+            }
+            return;
+        }
+        /* QMK RGB Matrix already rendered the active backlight effect onto
+         * LEDs 71..150 (LED_FLAG_UNDERGLOW). Scale by the bar's brightness
+         * cap so 80 LEDs stay within a safe power envelope. */
+        extern rgb_led_t rgb_matrix_ws2812_array[RGB_MATRIX_LED_COUNT];
+        uint8_t          scale = scale8(lb_cfg.val, (uint8_t)((uint16_t)LIGHTBAR_MAX_BRIGHTNESS * 255 / RGB_MATRIX_MAXIMUM_BRIGHTNESS));
+        for (uint8_t i = start; i < end; i++) {
+            uint8_t r = scale8(rgb_matrix_ws2812_array[i].r, scale);
+            uint8_t g = scale8(rgb_matrix_ws2812_array[i].g, scale);
+            uint8_t b = scale8(rgb_matrix_ws2812_array[i].b, scale);
+            lightbar_set_led_safe(i, r, g, b);
+        }
+        return;
+    }
+
+    /* Smooth speed-scaled phase counter derived from QMK's g_rgb_timer */
+    uint8_t time = scale16by8(g_rgb_timer, qadd8(lb_cfg.speed / 4, 8));
+
+    switch (lb_cfg.mode) {
+        case LB_MODE_SOLID: {
+            RGB rgb = hsv_to_rgb((HSV){.h = lb_cfg.hue, .s = lb_cfg.sat, .v = val});
+            for (uint8_t i = start; i < end; i++) {
+                lightbar_set_led_safe(i, rgb.r, rgb.g, rgb.b);
+            }
+        } break;
+
+        case LB_MODE_BREATHING: {
+            uint8_t breath_val = scale8(sin8(time), val);
+            RGB     rgb        = hsv_to_rgb((HSV){.h = lb_cfg.hue, .s = lb_cfg.sat, .v = breath_val});
+            for (uint8_t i = start; i < end; i++) {
+                lightbar_set_led_safe(i, rgb.r, rgb.g, rgb.b);
+            }
+        } break;
+
+        case LB_MODE_CYCLE_ALL: {
+            RGB rgb = hsv_to_rgb((HSV){.h = time, .s = lb_cfg.sat, .v = val});
+            for (uint8_t i = start; i < end; i++) {
+                lightbar_set_led_safe(i, rgb.r, rgb.g, rgb.b);
+            }
+        } break;
+
+        case LB_MODE_RAINBOW_LR: {
+            for (uint8_t i = start; i < end; i++) {
+                uint8_t pos = i - LIGHTBAR_LED_START;
+                uint8_t hue = (uint8_t)(time + (uint16_t)pos * 256 / LIGHTBAR_LED_COUNT);
+                RGB     rgb = hsv_to_rgb((HSV){.h = hue, .s = lb_cfg.sat, .v = val});
+                lightbar_set_led_safe(i, rgb.r, rgb.g, rgb.b);
+            }
+        } break;
+
+        case LB_MODE_RAINBOW_RL: {
+            for (uint8_t i = start; i < end; i++) {
+                uint8_t pos = (LIGHTBAR_LED_COUNT - 1) - (i - LIGHTBAR_LED_START);
+                uint8_t hue = (uint8_t)(time + (uint16_t)pos * 256 / LIGHTBAR_LED_COUNT);
+                RGB     rgb = hsv_to_rgb((HSV){.h = hue, .s = lb_cfg.sat, .v = val});
+                lightbar_set_led_safe(i, rgb.r, rgb.g, rgb.b);
+            }
+        } break;
+
+        case LB_MODE_RAINBOW_CENTER: {
+            uint8_t center = LIGHTBAR_LED_COUNT / 2;
+            for (uint8_t i = start; i < end; i++) {
+                uint8_t pos  = i - LIGHTBAR_LED_START;
+                uint8_t dist = (pos > center) ? (pos - center) : (center - pos);
+                uint8_t hue  = (uint8_t)(time + (uint16_t)dist * 512 / LIGHTBAR_LED_COUNT);
+                RGB     rgb  = hsv_to_rgb((HSV){.h = hue, .s = lb_cfg.sat, .v = val});
+                lightbar_set_led_safe(i, rgb.r, rgb.g, rgb.b);
+            }
+        } break;
+
+        default:
+            break;
+    }
+}

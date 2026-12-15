@@ -1,37 +1,36 @@
+// Copyright 2024 sdk66 (@sdk66)
+// SPDX-License-Identifier: GPL-2.0-or-later
+
 #include "wls.h"
 #include "usb_main.h"
+#include "lightbar.h"
 
 static ioline_t col_pins[MATRIX_COLS] = MATRIX_COL_PINS;
-// static ioline_t row_pins[MATRIX_COLS] = MATRIX_ROW_PINS;
 
-bool hs_modeio_detection(bool update, uint8_t *mode, uint8_t lsat_btdev) {
+bool hs_modeio_detection(bool update, uint8_t *mode, uint8_t last_btdev) {
     static uint32_t scan_timer = 0x00;
 
-    if ((update != true) && (timer_elapsed32(scan_timer) <= (HS_MODEIO_DETECTION_TIME))) {
+    if (!update && (timer_elapsed32(scan_timer) <= HS_MODEIO_DETECTION_TIME)) {
         return false;
     }
     scan_timer = timer_read32();
-    
-    extern bool hs_frequency_test;
-    if(hs_frequency_test){
-        if (wireless_get_current_devs() != DEVS_USB) wireless_devs_change(wireless_get_current_devs(), DEVS_USB, false); 
-        return false;
-    }
+
 #if defined(HS_BT_DEF_PIN) && defined(HS_2G4_DEF_PIN)
-    uint8_t now_mode         = 0x00;
-    uint8_t hs_mode          = 0x00;
+    uint8_t        now_mode  = 0x00;
+    uint8_t        hs_mode   = 0x00;
     static uint8_t last_mode = 0x00;
-    bool sw_mode             = false;
-    now_mode                 = (HS_GET_MODE_PIN(HS_USB_PIN_STATE) ? 3 : (HS_GET_MODE_PIN(HS_BT_PIN_STATE) ? 1 : ((HS_GET_MODE_PIN(HS_2G4_PIN_STATE) ? 2 : 0))));
-    hs_mode                  = (*mode >= DEVS_BT1 && *mode <= DEVS_BT5) ? 1 : ((*mode == DEVS_2G4) ? 2 : ((*mode == DEVS_USB) ? 3 : 0));
-    sw_mode                  = ((update || (last_mode == now_mode)) && (hs_mode != now_mode)) ? true : false;
-    last_mode                = now_mode;
+    bool           sw_mode   = false;
+
+    now_mode  = (HS_GET_MODE_PIN(HS_USB_PIN_STATE) ? 3 : (HS_GET_MODE_PIN(HS_BT_PIN_STATE) ? 1 : (HS_GET_MODE_PIN(HS_2G4_PIN_STATE) ? 2 : 0)));
+    hs_mode   = (*mode >= DEVS_BT1 && *mode <= DEVS_BT5) ? 1 : ((*mode == DEVS_2G4) ? 2 : ((*mode == DEVS_USB) ? 3 : 0));
+    sw_mode   = ((update || (last_mode == now_mode)) && (hs_mode != now_mode));
+    last_mode = now_mode;
 
     switch (now_mode) {
         case 1:
             *mode = hs_bt;
             if (sw_mode) {
-                wireless_devs_change(wireless_get_current_devs(), lsat_btdev, false);
+                wireless_devs_change(wireless_get_current_devs(), last_btdev, false);
             }
             break;
         case 2:
@@ -42,9 +41,9 @@ bool hs_modeio_detection(bool update, uint8_t *mode, uint8_t lsat_btdev) {
             break;
         case 3:
             *mode = hs_usb;
-            if (sw_mode)
+            if (sw_mode) {
                 wireless_devs_change(wireless_get_current_devs(), DEVS_USB, false);
-
+            }
             break;
         default:
             break;
@@ -56,6 +55,7 @@ bool hs_modeio_detection(bool update, uint8_t *mode, uint8_t lsat_btdev) {
         return true;
     }
 #else
+    (void)last_btdev;
     *mode = hs_none;
 #endif
 
@@ -64,10 +64,8 @@ bool hs_modeio_detection(bool update, uint8_t *mode, uint8_t lsat_btdev) {
 
 static uint32_t hs_linker_rgb_timer = 0x00;
 
-bool hs_mode_scan(bool update, uint8_t moude, uint8_t lsat_btdev) {
-
-    if (hs_modeio_detection(update, &moude, lsat_btdev)) {
-
+bool hs_mode_scan(bool update, uint8_t mode, uint8_t last_btdev) {
+    if (hs_modeio_detection(update, &mode, last_btdev)) {
         return true;
     }
     hs_rgb_blink_hook();
@@ -84,53 +82,53 @@ uint32_t hs_rgb_blink_get_timer(void) {
 
 extern bool state;
 
-bool hs_rgb_blink_hook() {
+bool hs_rgb_blink_hook(void) {
     if (wireless_get_current_devs() == DEVS_USB) {
         return false;
     }
 
     static uint8_t last_status;
-    uint32_t timeout = 0;
-    static bool hs_connect = false;
-  
+    uint32_t       timeout    = 0;
+    static bool    hs_connect = false;
+
     if (last_status != *md_getp_state()) {
         last_status = *md_getp_state();
         hs_rgb_blink_set_timer(0x00);
     }
-    
+
     switch (hs_get_sleep_timeout()) {
-        case hs_sleep_timeout_none: {
+        case hs_sleep_timeout_none:
             timeout = 0;
-        } break;
-        case hs_sleep_timeout_1min: {
+            break;
+        case hs_sleep_timeout_1min:
             timeout = 1 * 60000;
-        } break;
-        case hs_sleep_timeout_3min: {
+            break;
+        case hs_sleep_timeout_3min:
             timeout = 3 * 60000;
-        } break;
-        case hs_sleep_timeout_5min: {
+            break;
+        case hs_sleep_timeout_5min:
             timeout = 5 * 60000;
-        } break;
-        case hs_sleep_timeout_10min: {
+            break;
+        case hs_sleep_timeout_10min:
             timeout = 10 * 60000;
-        } break;
-        case hs_sleep_timeout_20min: {
+            break;
+        case hs_sleep_timeout_20min:
             timeout = 20 * 60000;
-        } break;
-        case hs_sleep_timeout_30min: {
+            break;
+        case hs_sleep_timeout_30min:
             timeout = 30 * 60000;
-        } break;
-        case hs_sleep_timeout_vendor: {
+            break;
+        case hs_sleep_timeout_vendor:
             timeout = HS_SLEEP_TIMEOUT;
-        } break;
+            break;
     }
 
     switch (*md_getp_state()) {
-        case MD_STATE_NONE: {
+        case MD_STATE_NONE:
             hs_rgb_blink_set_timer(0x00);
-        } break;
+            break;
 
-        case MD_STATE_DISCONNECTED:{
+        case MD_STATE_DISCONNECTED:
             if (hs_rgb_blink_get_timer() == 0x00) {
                 hs_rgb_blink_set_timer(timer_read32());
                 if (hs_connect) {
@@ -139,65 +137,48 @@ bool hs_rgb_blink_hook() {
                     wireless_devs_change_kb(wireless_get_current_devs(), wireless_get_current_devs(), false);
                 }
             } else {
-                if (!state){
-                    if ((timer_elapsed32(hs_rgb_blink_get_timer()) >= HS_LBACK_TIMEOUT) && !rgbrec_is_started()) {
-                        hs_rgb_blink_set_timer(timer_read32());
-                        md_send_devctrl(MD_SND_CMD_DEVCTRL_USB);
-                        wait_ms(200);
-                        lpwr_set_timeout_manual(true);
-                    }
-                }
-                else{
-                    if ((timer_elapsed32(hs_rgb_blink_get_timer()) >= HS_PAIR_TIMEOUT) && !rgbrec_is_started()) {
-                        hs_rgb_blink_set_timer(timer_read32());
-                        md_send_devctrl(MD_SND_CMD_DEVCTRL_USB);
-                        wait_ms(200);
-                        lpwr_set_timeout_manual(true);
-                    }
-                }
-            }
-        } break;
-        case MD_STATE_CONNECTED:{
-            hs_connect = true;
-            if (hs_rgb_blink_get_timer() == 0x00) {
-                hs_rgb_blink_set_timer(timer_read32());
-            } else {
-                //if (timer_elapsed32(hs_rgb_blink_get_timer()) >= timeout && !rgbrec_is_started()) {
-                if (timeout > 0 && timer_elapsed32(hs_rgb_blink_get_timer()) >= timeout && !rgbrec_is_started()) {
-                    hs_rgb_blink_set_timer(timer_read32());
-                    // clear_keyboard();
-                    lpwr_set_timeout_manual(true);
-                }
-            }
-        } break;
-
-        case MD_STATE_PAIRING:{
-            if (hs_rgb_blink_get_timer() == 0x00) {
-                hs_rgb_blink_set_timer(timer_read32());
-    
-            } else {
-                uint32_t hs_pair_timer = HS_PAIR_TIMEOUT;
-                if (wireless_get_current_devs() == DEVS_2G4) {
-                    hs_pair_timer = HS_PAIR_TIMEOUT1;
-                } else if (wireless_get_current_devs() == DEVS_BT1 || wireless_get_current_devs() == DEVS_BT2 || wireless_get_current_devs() == DEVS_BT3){
-                    hs_pair_timer = HS_PAIR_TIMEOUT;
-                }
-                
-                if (timer_elapsed32(hs_rgb_blink_get_timer()) >= hs_pair_timer && !rgbrec_is_started()) {
+                uint32_t limit = state ? HS_PAIR_TIMEOUT : HS_LBACK_TIMEOUT;
+                if (timer_elapsed32(hs_rgb_blink_get_timer()) >= limit) {
                     hs_rgb_blink_set_timer(timer_read32());
                     md_send_devctrl(MD_SND_CMD_DEVCTRL_USB);
                     wait_ms(200);
                     lpwr_set_timeout_manual(true);
                 }
             }
-        } break;
-        default:break;
+            break;
+
+        case MD_STATE_CONNECTED:
+            hs_connect = true;
+            if (hs_rgb_blink_get_timer() == 0x00) {
+                hs_rgb_blink_set_timer(timer_read32());
+            } else if (timeout > 0 && timer_elapsed32(hs_rgb_blink_get_timer()) >= timeout) {
+                hs_rgb_blink_set_timer(timer_read32());
+                lpwr_set_timeout_manual(true);
+            }
+            break;
+
+        case MD_STATE_PAIRING:
+            if (hs_rgb_blink_get_timer() == 0x00) {
+                hs_rgb_blink_set_timer(timer_read32());
+            } else {
+                uint32_t hs_pair_timer = (wireless_get_current_devs() == DEVS_2G4) ? HS_PAIR_TIMEOUT1 : HS_PAIR_TIMEOUT;
+                if (timer_elapsed32(hs_rgb_blink_get_timer()) >= hs_pair_timer) {
+                    hs_rgb_blink_set_timer(timer_read32());
+                    md_send_devctrl(MD_SND_CMD_DEVCTRL_USB);
+                    wait_ms(200);
+                    lpwr_set_timeout_manual(true);
+                }
+            }
+            break;
+
+        default:
+            break;
     }
+
     return true;
 }
 
 void lpwr_exti_init_hook(void) {
-
 #ifdef HS_BT_DEF_PIN
     setPinInputHigh(HS_BT_DEF_PIN);
     waitInputPinDelay();
@@ -224,43 +205,34 @@ void lpwr_exti_init_hook(void) {
     setPinInput(HS_BAT_CABLE_PIN);
     waitInputPinDelay();
     palEnableLineEvent(HS_BAT_CABLE_PIN, PAL_EVENT_MODE_RISING_EDGE);
-    palEnableLineEvent(A12,PAL_EVENT_MODE_RISING_EDGE);
-    nvicEnableVector(USBP_WKUP_IRQn,6);
+    palEnableLineEvent(A12, PAL_EVENT_MODE_RISING_EDGE);
+    nvicEnableVector(USBP_WKUP_IRQn, 6);
 }
 
 void palcallback_cb(uint8_t line) {
     switch (line) {
-        case(18):{
+        case 18:
             lpwr_set_sleep_wakeupcd(LPWR_WAKEUP_USB);
-        }break;
-        case PAL_PAD(HS_BAT_CABLE_PIN): {
+            break;
+        case PAL_PAD(HS_BAT_CABLE_PIN):
             lpwr_set_sleep_wakeupcd(LPWR_WAKEUP_CABLE);
-        } break;
-#ifdef HS_BT_DEF_PIN
-        case PAL_PAD(HS_2G4_DEF_PIN): {
-            lpwr_set_sleep_wakeupcd(LPWR_WAKEUP_SWITCH);
-        } break;
-#endif
-
+            break;
 #ifdef HS_2G4_DEF_PIN
-        case PAL_PAD(HS_BT_DEF_PIN): {
+        case PAL_PAD(HS_2G4_DEF_PIN):
             lpwr_set_sleep_wakeupcd(LPWR_WAKEUP_SWITCH);
-        } break;
+            break;
 #endif
-        default: {
-
-        } break;
+#ifdef HS_BT_DEF_PIN
+        case PAL_PAD(HS_BT_DEF_PIN):
+            lpwr_set_sleep_wakeupcd(LPWR_WAKEUP_SWITCH);
+            break;
+#endif
+        default:
+            break;
     }
 }
 
-// bool lpwr_is_allow_wakeup_hook(void) { // WAKEUP
-// #ifdef HS_LED_BOOSTING_PIN
-//     gpio_write_pin_high(HS_LED_BOOSTING_PIN);
-// #endif
-//     return true;
-// }
-
-void lpwr_stop_hook_pre(void) { // SLEEP
+void lpwr_stop_hook_pre(void) {
 #ifdef LED_POWER_EN_PIN
     gpio_write_pin_low(LED_POWER_EN_PIN);
 #endif
@@ -269,17 +241,7 @@ void lpwr_stop_hook_pre(void) { // SLEEP
     gpio_write_pin_low(HS_LED_BOOSTING_PIN);
 #endif
 
-#ifdef HS_ENCODERS_PAD_A
-    setPinInput(HS_ENCODERS_PAD_A);
-#endif
-
-#ifdef HS_ENCODERS_PAD_B
-    setPinInput(HS_ENCODERS_PAD_B);
-#endif
-
-#ifdef HS_MUSIC_CUT_PIN
-    gpio_write_pin_low(HS_MUSIC_CUT_PIN);
-#endif
+    lightbar_mux_sleep();
 
     state = false;
     if (lower_sleep) {
@@ -293,99 +255,149 @@ void lpwr_stop_hook_post(void) {
     if (lower_sleep) {
         switch (lpwr_get_sleep_wakeupcd()) {
             case LPWR_WAKEUP_USB:
-            case LPWR_WAKEUP_CABLE: {
+            case LPWR_WAKEUP_CABLE:
                 lower_sleep = false;
                 lpwr_set_state(LPWR_WAKEUP);
-            } break;
-            default: {
+                break;
+            default:
                 lpwr_set_state(LPWR_STOP);
-            } break;
+                break;
         }
     }
 }
 
-void via_custom_value_command_kb(uint8_t *data, uint8_t length) {
-    // data = [ command_id, channel_id, value_id, value_data ]
+void via_custom_value_command_kb(uint8_t *data, uint8_t length);
+
+/* Override via_custom_value_command() so that setting Backlight Effect = 0 ("All Off")
+ * in VIA turns off only the key LEDs via LED_FLAG_NONE instead of disabling rgb_matrix_task,
+ * keeping the independent Front Light Bar and status indicators functional. */
+void via_custom_value_command(uint8_t *data, uint8_t length) {
     uint8_t *command_id = &(data[0]);
+    uint8_t *channel_id = &(data[1]);
     uint8_t *value_id   = &(data[2]);
     uint8_t *value_data = &(data[3]);
 
     hs_rgb_blink_set_timer(timer_read32());
 
+#if defined(RGB_MATRIX_ENABLE)
+    if (*channel_id == id_qmk_rgb_matrix_channel) {
+        if (*value_id == id_qmk_rgb_matrix_effect) {
+            if (*command_id == id_custom_get_value) {
+                value_data[0] = (rgb_matrix_is_enabled() && rgb_matrix_get_flags() != LED_FLAG_NONE) ? rgb_matrix_get_mode() : 0;
+                return;
+            } else if (*command_id == id_custom_set_value) {
+                if (value_data[0] == 0) {
+                    rgb_matrix_enable_noeeprom();
+                    rgb_matrix_set_flags_noeeprom(LED_FLAG_NONE);
+                } else {
+                    rgb_matrix_enable_noeeprom();
+                    rgb_matrix_set_flags_noeeprom(LED_FLAG_ALL);
+                    rgb_matrix_mode_noeeprom(value_data[0]);
+                }
+                return;
+            }
+        }
+        via_qmk_rgb_matrix_command(data, length);
+        return;
+    }
+#endif
+
+    via_custom_value_command_kb(data, length);
+}
+
+void via_custom_value_command_kb(uint8_t *data, uint8_t length) {
+    // data = [ command_id, channel_id, value_id, value_data ]
+    uint8_t *command_id = &(data[0]);
+    uint8_t *channel_id = &(data[1]);
+    uint8_t *value_id   = &(data[2]);
+    uint8_t *value_data = &(data[3]);
+
+    if (*channel_id != id_custom_channel) {
+        *command_id = id_unhandled;
+        return;
+    }
+
     switch (*command_id) {
         case id_custom_get_value: {
             switch (*value_id) {
-                case id_sleep_timeout: {
+                case id_sleep_timeout:
                     value_data[0] = hs_get_sleep_timeout();
-                } break;
-                case id_rgbrec_channel: {
-                    value_data[0] = (uint8_t)RGBREC_CHANNEL_NUM;
-                } break;
-                case id_rgbrec_hs_data: {
-                    uint16_t hs = rgbrec_get_hs_data(value_data[0], value_data[1], value_data[2]);
-                    value_data[3] = hs & 0xFF;
-                    value_data[4] = hs >> 8;
-                } break;
-                case id_rgbrec_hs_buffer: {
-                    uint16_t offset = (value_data[0] << 8) | value_data[1];
-                    uint16_t size   = value_data[2]; // size <= 26
-                    rgbrec_get_hs_buffer(offset, size, &value_data[3]);
-                } break;
-                default:{ 
+                    break;
+                case id_lightbar_brightness:
+                    value_data[0] = lightbar_get_val();
+                    break;
+                case id_lightbar_effect:
+                    value_data[0] = lightbar_get_mode();
+                    break;
+                case id_lightbar_effect_speed:
+                    value_data[0] = lightbar_get_speed();
+                    break;
+                case id_lightbar_color:
+                    value_data[0] = lightbar_get_hue();
+                    value_data[1] = lightbar_get_sat();
+                    break;
+                case id_low_latency:
+                    value_data[0] = hs_get_low_latency() ? 1 : 0;
+                    break;
+                case id_indicator_leds:
+                    value_data[0] = hs_get_indicator_leds() ? 1 : 0;
+                    break;
+                default:
                     *command_id = id_unhandled;
-                }break;
+                    break;
             }
         } break;
-        case id_custom_set_value:{
+
+        case id_custom_set_value: {
+            bool updated = true;
             switch (*value_id) {
-                case id_sleep_timeout: {
+                case id_sleep_timeout:
                     if (value_data[0] <= hs_sleep_timeout_vendor) {
                         hs_set_sleep_timeout(value_data[0]);
-                        eeconfig_confinfo_update();
                     }
-                } break;
-                case id_rgbrec_channel: {
-                    rgbrec_switch_channel(value_data[0]);
-                } break;
-                case id_rgbrec_hs_data: {
-                    rgbrec_set_hs_data(value_data[0], value_data[1], value_data[2], value_data[3] | value_data[4] << 8);
-                } break;
-                case id_rgbrec_hs_buffer: {
-                    uint16_t offset = (value_data[0] << 8) | value_data[1];
-                    uint16_t size   = value_data[2]; 
-                    rgbrec_set_hs_buffer(offset, size, &value_data[3]);
-                } break;
-                default:{ 
+                    break;
+                case id_lightbar_brightness:
+                    lightbar_set_val(value_data[0]);
+                    break;
+                case id_lightbar_effect:
+                    lightbar_set_mode(value_data[0]);
+                    break;
+                case id_lightbar_effect_speed:
+                    lightbar_set_speed(value_data[0]);
+                    break;
+                case id_lightbar_color:
+                    lightbar_set_hs(value_data[0], value_data[1]);
+                    break;
+                case id_low_latency:
+                    hs_set_low_latency(value_data[0] != 0);
+                    break;
+                case id_indicator_leds:
+                    hs_set_indicator_leds(value_data[0] != 0);
+                    break;
+                default:
                     *command_id = id_unhandled;
-                }break;
+                    updated     = false;
+                    break;
+            }
+            if (updated) {
+                eeconfig_confinfo_mark_dirty();
             }
         } break;
-        case id_eeprom_reset: {
-            hs_reset_settings();
+
+        case id_custom_save: {
+            eeconfig_confinfo_update();
         } break;
-        case 0x21: { 
-            if (data[1]){ 
-                if(data[2]){  
-                    keymap_config.nkro = true;
-                }else{ 
-                    keymap_config.nkro = false;
-                }
-            } else { 
-                data[2] = keymap_config.nkro;
-            }
-        } break;
-        default:{ 
+
+        default: {
             *command_id = id_unhandled;
-        }break;
+        } break;
     }
 }
 
 bool via_command_kb(uint8_t *data, uint8_t length) {
-    
     hs_rgb_blink_set_timer(timer_read32());
-    
-    uint8_t *command_id = &(data[0]);
-    if (*command_id == id_eeprom_reset) {
+
+    if (data[0] == id_eeprom_reset) {
         hs_reset_settings();
     }
     return false;

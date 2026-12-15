@@ -41,19 +41,27 @@ void usb_power_connect(void) {}
 void usb_power_disconnect(void) __attribute__((weak));
 void usb_power_disconnect(void) {}
 
+void usb_transport_reconnect(void) {
+    extern bool last_suspend_state;
+
+    /* This flag is not set to 1 with probability after usb restart */
+    last_suspend_state = true;
+#if !defined(KEEP_USB_CONNECTION_IN_WIRELESS_MODE)
+    usb_power_disconnect();
+    usbDisconnectBus(&USBD1);
+    usbStop(&USBD1);
+    wait_ms(100);
+    restart_usb_driver(&USBD1);
+    usb_power_connect();
+#endif
+}
+
 void usb_transport_enable(bool enable) __attribute__((weak));
 void usb_transport_enable(bool enable) {
 
     if (enable) {
         if (host_get_driver() != &chibios_driver) {
-            extern bool last_suspend_state;
-
-            /* This flag is not set to 1 with probability after usb restart */
-            last_suspend_state = true;
-#if !defined(KEEP_USB_CONNECTION_IN_WIRELESS_MODE)
-            usb_power_connect();
-            restart_usb_driver(&USBD1);
-#endif
+            usb_transport_reconnect();
             host_set_driver(&chibios_driver);
         }
     } else {
@@ -63,9 +71,9 @@ void usb_transport_enable(bool enable) {
         }
 
 #if !defined(KEEP_USB_CONNECTION_IN_WIRELESS_MODE)
-        usbStop(&USBD1);
-        usbDisconnectBus(&USBD1);
         usb_power_disconnect();
+        usbDisconnectBus(&USBD1);
+        usbStop(&USBD1);
 #endif
     }
 }
