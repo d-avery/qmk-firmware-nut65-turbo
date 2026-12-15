@@ -5,7 +5,7 @@
 #include "lightbar.h"
 #include <lib/lib8tion/lib8tion.h>
 
-#define LIGHTBAR_VAL_STEP 32
+#define LIGHTBAR_VAL_STEP 16
 #define LIGHTBAR_HUE_STEP 16
 
 _Static_assert(RGB_MATRIX_LED_COUNT == LIGHTBAR_LED_START + LIGHTBAR_LED_COUNT, "RGB_MATRIX_LED_COUNT mismatch with lightbar bounds");
@@ -133,15 +133,19 @@ void lightbar_decrease_val(void) {
 }
 
 static uint8_t lightbar_scaled_val(void) {
-    return scale8(lb_cfg.val, LIGHTBAR_MAX_BRIGHTNESS);
+    if (lb_cfg.val == 0) {
+        return 0;
+    }
+    uint8_t scaled = scale8(lb_cfg.val, LIGHTBAR_MAX_BRIGHTNESS);
+    return scaled > 0 ? scaled : 1;
 }
 
-/* Enforce stock per-LED current budget: sum(R+G+B) <= 82 (e.g. pure white <= 27/ch,
- * single primary <= 55). Keeps all 80 LEDs well within USB/battery limits and gives
- * smoother low-brightness granularity. */
+/* Keep full brightness on single/dual colors (up to LIGHTBAR_MAX_BRIGHTNESS per channel)
+ * while gently capping 3-channel white (R+G+B <= 255, i.e. 85/ch — well below the
+ * factory white-test rating of 160/ch). */
 static inline void lightbar_set_led_safe(uint8_t idx, uint8_t r, uint8_t g, uint8_t b) {
-    uint16_t sum = (uint16_t)r + g + b;
-    const uint16_t max_sum = (LIGHTBAR_MAX_BRIGHTNESS * 3) / 2;
+    uint16_t       sum     = (uint16_t)r + g + b;
+    const uint16_t max_sum = 255;
     if (sum > max_sum) {
         r = (uint8_t)((uint32_t)r * max_sum / sum);
         g = (uint8_t)((uint32_t)g * max_sum / sum);

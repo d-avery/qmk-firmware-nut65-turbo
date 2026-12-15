@@ -67,7 +67,7 @@
 #define LIGHTBAR_MUSIC_MODE_PIN             B7
 #define LIGHTBAR_LED_START                  71
 #define LIGHTBAR_LED_COUNT                  80
-#define LIGHTBAR_MAX_BRIGHTNESS             55
+#define LIGHTBAR_MAX_BRIGHTNESS             128
 
 /* I2C */
 #define I2C_DRIVER                          I2CD1
