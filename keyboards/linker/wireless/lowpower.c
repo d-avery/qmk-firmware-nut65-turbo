@@ -226,6 +226,7 @@ void lpwr_presleep_hook(void) {}
 
 void lpwr_presleep_cb(void) __attribute__((weak));
 void lpwr_presleep_cb(void) {
+    clear_keyboard();
 
 #if defined(RGB_MATRIX_ENABLE)
     rgb_enable_bak = rgb_matrix_is_enabled();
@@ -289,6 +290,7 @@ void lpwr_wakeup_cb(void) {
     suspend_wakeup_init();
     lpwr_wakeup_hook();
 
+    lpwr_set_timeout_manual(false);
     last_matrix_activity_trigger();
 }
 

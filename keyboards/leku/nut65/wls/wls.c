@@ -111,12 +111,11 @@ uint32_t hs_sleep_timeout_to_ms(uint8_t setting) {
 }
 
 bool hs_rgb_blink_hook(void) {
-    if (wireless_get_current_devs() == DEVS_USB) {
+    if (wireless_get_current_devs() == DEVS_USB || lpwr_get_state() != LPWR_NORMAL) {
         return false;
     }
 
     static uint8_t last_status;
-    uint32_t       timeout    = hs_sleep_timeout_to_ms(hs_get_sleep_timeout());
     static bool    hs_connect = false;
 
     if (last_status != *md_getp_state()) {
@@ -150,12 +149,9 @@ bool hs_rgb_blink_hook(void) {
 
         case MD_STATE_CONNECTED:
             hs_connect = true;
-            if (hs_rgb_blink_get_timer() == 0x00) {
-                hs_rgb_blink_set_timer(timer_read32());
-            } else if (timeout > 0 && timer_elapsed32(hs_rgb_blink_get_timer()) >= timeout) {
-                hs_rgb_blink_set_timer(timer_read32());
-                lpwr_set_timeout_manual(true);
-            }
+            /* Connected idle sleep is handled solely by lowpower.c (last_input_activity_elapsed)
+             * to avoid dual-timer races setting a stale manual_timeout across sleep/wake. */
+            hs_rgb_blink_set_timer(0x00);
             break;
 
         case MD_STATE_PAIRING:
@@ -414,6 +410,7 @@ void lpwr_stop_hook_post(void) {
 }
 
 void via_custom_value_command_kb(uint8_t *data, uint8_t length);
+extern void last_matrix_activity_trigger(void);
 
 /* Override via_custom_value_command() so that setting Backlight Effect = 0 ("All Off")
  * in VIA turns off only the key LEDs via LED_FLAG_NONE instead of disabling rgb_matrix_task,
@@ -425,6 +422,7 @@ void via_custom_value_command(uint8_t *data, uint8_t length) {
     uint8_t *value_data = &(data[3]);
 
     hs_rgb_blink_set_timer(timer_read32());
+    last_matrix_activity_trigger();
 
 #if defined(RGB_MATRIX_ENABLE)
     if (*channel_id == id_qmk_rgb_matrix_channel) {
@@ -543,6 +541,7 @@ void via_custom_value_command_kb(uint8_t *data, uint8_t length) {
 
 bool via_command_kb(uint8_t *data, uint8_t length) {
     hs_rgb_blink_set_timer(timer_read32());
+    last_matrix_activity_trigger();
 
     if (data[0] == id_eeprom_reset) {
         hs_reset_settings();
