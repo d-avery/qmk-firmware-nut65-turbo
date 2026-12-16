@@ -1,3 +1,7 @@
+## note from the """author""": I found the NUT65 firmware on github a bunch of time ago, I told Gemini 4 Neon about my woes, it fixed them. no real human effort was put into this, but I am currently using this firmware and it is vastly superior to the stock one.
+## (mostly because USB doesn't take a billion years to connect anymore, Travel Lock and 1ms debounce + wireless NKRO actually working)
+## everything after this is no longer written by me (slopped out! but it's alright)
+
 # QMK Firmware — Weikav / LEKU NUT65 Turbo
 
 Custom, trimmed QMK/VIA firmware fork focused solely on the **Weikav / LEKU NUT65** (`WB32FQ95`, tri-mode USB / 2.4G / 3× Bluetooth).
