@@ -111,6 +111,21 @@ Full NKRO works out of the box in USB wired mode. In 2.4G wireless mode, the don
    *(Note: line 1 of `/sys/kernel/debug/hid/*/rdesc` displays the raw pre-fixup USB bytes, while the parsed `Field(0)` section below it reflects the patched `Usage(120)` / `Flags( Variable Absolute )` descriptor.)*
    Full NKRO should now work in 2.4G wireless mode.
 
+## KDE Plasma 6 Widget
+
+[`plasmoid/`](plasmoid/) contains a self-contained KDE Plasma 6 system-tray widget (`org.kde.plasma.nut65`) that controls the NUT65 over USB or the 2.4G wireless dongle via VIA Raw HID (no extra Python dependencies required):
+
+* Key Backlight & Front Light Bar brightness sliders, effect dropdowns, and native color pickers
+* Wireless Sleep Timeout dropdown and Low-Latency Mode (1 ms) toggle
+
+Install (or upgrade with `--upgrade`):
+
+```sh
+kpackagetool6 --type Plasma/Applet --install keyboards/leku/nut65/plasmoid
+```
+
+Then enable **NUT65 Keyboard** in your System Tray settings (or add it to a panel). Requires read/write access to the keyboard's `/dev/hidraw*` device (`VID 342d`, `PID e51a`).
+
 ## Improvements Over Stock Firmware
 
 * **Instant USB switching:** Fixed the 5–20 s delays when switching to USB (`Fn + T`) or waking from sleep; pressing `Fn + T` again in USB mode cleanly reconnects if needed.

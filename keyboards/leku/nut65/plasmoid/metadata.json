@@ -1,0 +1,24 @@
+{
+    "KPackageStructure": "Plasma/Applet",
+    "KPlugin": {
+        "Authors": [
+            {
+                "Name": "NUT65 Turbo"
+            }
+        ],
+        "Category": "System Information",
+        "Description": "Control lighting, sleep timeout, and low-latency mode on the Weikav / LEKU NUT65 keyboard",
+        "EnabledByDefault": true,
+        "Icon": "input-keyboard-symbolic",
+        "Id": "org.kde.plasma.nut65",
+        "License": "GPL-2.0-or-later",
+        "Name": "NUT65 Keyboard",
+        "Version": "1.0",
+        "Website": "https://github.com/d-avery/qmk-firmware-nut65-turbo"
+    },
+    "X-Plasma-API": "declarativeappletscript",
+    "X-Plasma-API-Minimum-Version": "6.0",
+    "X-Plasma-MainScript": "ui/main.qml",
+    "X-Plasma-NotificationArea": "true",
+    "X-Plasma-NotificationAreaCategory": "Hardware"
+}
