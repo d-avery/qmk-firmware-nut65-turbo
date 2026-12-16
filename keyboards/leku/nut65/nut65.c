@@ -958,16 +958,18 @@ void housekeeping_task_user(void) {
     }
 
     /* Send charging state only on transitions; poll battery every 5s in USB mode
-     * (wireless_task already polls every 3s in wireless mode). */
-    if (hs_now_mode != last_charge_mode) {
-        last_charge_mode = hs_now_mode;
-        md_send_devctrl(hs_now_mode);
-    }
+     * (wireless_task already polls every 3s in wireless mode). Skip while sleeping/locked. */
+    if (!travel_lock && !lower_sleep) {
+        if (hs_now_mode != last_charge_mode) {
+            last_charge_mode = hs_now_mode;
+            md_send_devctrl(hs_now_mode);
+        }
 
-    if (!bat_poll_timer || timer_elapsed32(bat_poll_timer) > 5000) {
-        bat_poll_timer = timer_read32();
-        if (wireless_get_current_devs() == DEVS_USB) {
-            md_inquire_bat();
+        if (!bat_poll_timer || timer_elapsed32(bat_poll_timer) > 5000) {
+            bat_poll_timer = timer_read32();
+            if (wireless_get_current_devs() == DEVS_USB) {
+                md_inquire_bat();
+            }
         }
     }
 
@@ -989,6 +991,9 @@ void housekeeping_task_user(void) {
                 usbDisconnectBus(&USBD1);
                 usbStop(&USBD1);
             }
+            /* Queue wireless module sleep now so md_main_task() transmits it
+             * during the presleep/stop delay window before entering STOP mode. */
+            md_send_devctrl(MD_SND_CMD_DEVCTRL_USB);
             travel_lock = true;
             lpwr_set_timeout_manual(true);
         }

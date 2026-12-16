@@ -4,10 +4,14 @@
 #include "wls.h"
 #include "usb_main.h"
 #include "lightbar.h"
+#ifndef LPWR_UART_WAKEUP_DISABLE
+#    include "uart.h"
+#endif
+
+extern void matrix_init_pins(void);
 
 static ioline_t col_pins[MATRIX_COLS] = MATRIX_COL_PINS;
 static ioline_t row_pins[MATRIX_ROWS] = MATRIX_ROW_PINS;
-static bool     travel_lock_module_asleep = false;
 
 bool hs_modeio_detection(bool update, uint8_t *mode, uint8_t last_btdev) {
     static uint32_t scan_timer = 0x00;
@@ -184,13 +188,13 @@ void lpwr_exti_init_hook(void) {
 #ifdef HS_BT_DEF_PIN
     setPinInputHigh(HS_BT_DEF_PIN);
     waitInputPinDelay();
-    palEnableLineEvent(HS_BT_DEF_PIN, PAL_EVENT_MODE_BOTH_EDGES);
+    palEnableLineEventI(HS_BT_DEF_PIN, PAL_EVENT_MODE_BOTH_EDGES);
 #endif
 
 #ifdef HS_2G4_DEF_PIN
     setPinInputHigh(HS_2G4_DEF_PIN);
     waitInputPinDelay();
-    palEnableLineEvent(HS_2G4_DEF_PIN, PAL_EVENT_MODE_BOTH_EDGES);
+    palEnableLineEventI(HS_2G4_DEF_PIN, PAL_EVENT_MODE_BOTH_EDGES);
 #endif
 
     if (lower_sleep) {
@@ -204,27 +208,35 @@ void lpwr_exti_init_hook(void) {
 #endif
     } else if (travel_lock) {
 #if DIODE_DIRECTION == ROW2COL
-        /* Only arm Insert (row 0, col 14) for EXTI wake; drive all other columns HIGH
-         * and disable EXTI on all other rows so 66/67 keys cannot wake the MCU at all. */
+        /* Only arm Insert (row 0, col 14) for EXTI wake: unselect all other columns
+         * (input pull-up, matching matrix.c), drive col 14 LOW, and disable EXTI on
+         * all other rows + UART RX so 66/67 keys and UART traffic cannot wake STOP. */
         for (uint8_t i = 0; i < ARRAY_SIZE(col_pins); i++) {
             if (col_pins[i] != NO_PIN && i != TRAVEL_LOCK_WAKE_COL) {
-                setPinOutput(col_pins[i]);
-                writePinHigh(col_pins[i]);
+                setPinInputHigh(col_pins[i]);
             }
         }
+        setPinOutput(col_pins[TRAVEL_LOCK_WAKE_COL]);
+        writePinLow(col_pins[TRAVEL_LOCK_WAKE_COL]);
         for (uint8_t i = 0; i < ARRAY_SIZE(row_pins); i++) {
             if (row_pins[i] != NO_PIN && i != TRAVEL_LOCK_WAKE_ROW) {
-                palDisableLineEvent(row_pins[i]);
+                palDisableLineEventI(row_pins[i]);
             }
         }
+#    ifndef LPWR_UART_WAKEUP_DISABLE
+        palDisableLineEventI(UART_RX_PIN);
+#    endif
+        waitInputPinDelay();
 #endif
     }
 
     setPinInput(HS_BAT_CABLE_PIN);
     waitInputPinDelay();
-    palEnableLineEvent(HS_BAT_CABLE_PIN, PAL_EVENT_MODE_RISING_EDGE);
-    palEnableLineEvent(A12, PAL_EVENT_MODE_RISING_EDGE);
-    nvicEnableVector(USBP_WKUP_IRQn, 6);
+    palEnableLineEventI(HS_BAT_CABLE_PIN, PAL_EVENT_MODE_RISING_EDGE);
+    if (!travel_lock) {
+        palEnableLineEventI(A12, PAL_EVENT_MODE_RISING_EDGE);
+        nvicEnableVector(USBP_WKUP_IRQn, 6);
+    }
 }
 
 void palcallback_cb(uint8_t line) {
@@ -272,22 +284,33 @@ void lpwr_stop_hook_pre(void) {
             usbDisconnectBus(&USBD1);
             usbStop(&USBD1);
         }
-        if (!travel_lock_module_asleep) {
-            md_send_devctrl(MD_SND_CMD_DEVCTRL_USB);
-            wait_ms(200);
-            travel_lock_module_asleep = true;
-        }
         lpwr_set_sleep_wakeupcd(LPWR_WAKEUP_UART);
-    } else {
-        travel_lock_module_asleep = false;
     }
 }
 
+static bool travel_lock_check_usb_inserted(void) {
+    /* Unplugging USB-C can generate a rising-edge contact bounce on HS_BAT_CABLE_PIN
+     * as VBUS drops. Require the pin to stay steadily HIGH for 50ms before waking. */
+    for (uint8_t i = 0; i < 5; i++) {
+        wait_ms(10);
+        if (!readPin(HS_BAT_CABLE_PIN)) {
+            return false;
+        }
+    }
+    return true;
+}
+
 static bool travel_lock_check_wake_combo(void) {
-    /* Scan briefly (up to 150ms) to verify Caps Lock + Right Shift + Insert are
-     * held together while rejecting bag-smash multi-key presses (>4 keys).
-     * Aborts on the first scan (~10ms) if Insert is not held. */
-    for (uint8_t attempt = 0; attempt < 15; attempt++) {
+    /* Scan for up to 500ms while Insert is held to verify Caps Lock + Right Shift + Insert
+     * are held together for 2 consecutive scans (20ms debounced), rejecting bag-smash
+     * multi-key presses (>4 keys) and tolerating initial switch bounce on Insert. */
+    matrix_init_pins();
+
+    uint8_t match_streak   = 0;
+    uint8_t missing_streak = 0;
+    uint8_t mash_streak    = 0;
+
+    for (uint8_t attempt = 0; attempt < 50; attempt++) {
         wait_ms(10);
 
         uint8_t total_pressed = 0;
@@ -321,10 +344,27 @@ static bool travel_lock_check_wake_combo(void) {
         }
 
         if (caps_down && rshift_down && ins_down && total_pressed <= 4) {
-            return true;
+            if (++match_streak >= 2) {
+                return true;
+            }
+        } else {
+            match_streak = 0;
         }
+
         if (!ins_down) {
-            return false;
+            if (++missing_streak >= 3) {
+                return false;
+            }
+        } else {
+            missing_streak = 0;
+        }
+
+        if (total_pressed > 4) {
+            if (++mash_streak >= 5) {
+                return false;
+            }
+        } else {
+            mash_streak = 0;
         }
     }
 
@@ -347,16 +387,18 @@ void lpwr_stop_hook_post(void) {
         switch (lpwr_get_sleep_wakeupcd()) {
             case LPWR_WAKEUP_USB:
             case LPWR_WAKEUP_CABLE:
-                travel_lock               = false;
-                travel_lock_module_asleep = false;
-                travel_lock_wake_time     = timer_read32();
-                lpwr_set_state(LPWR_WAKEUP);
+                if (travel_lock_check_usb_inserted()) {
+                    travel_lock           = false;
+                    travel_lock_wake_time = timer_read32();
+                    lpwr_set_state(LPWR_WAKEUP);
+                } else {
+                    lpwr_set_state(LPWR_STOP);
+                }
                 break;
             case LPWR_WAKEUP_MATRIX:
                 if (travel_lock_check_wake_combo()) {
-                    travel_lock               = false;
-                    travel_lock_module_asleep = false;
-                    travel_lock_wake_time     = timer_read32();
+                    travel_lock           = false;
+                    travel_lock_wake_time = timer_read32();
                     lpwr_set_state(LPWR_WAKEUP);
                 } else {
                     lpwr_set_state(LPWR_STOP);

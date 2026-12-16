@@ -89,11 +89,8 @@ void mcu_stop_mode(void) __attribute__((weak));
 void mcu_stop_mode(void) {}
 
 void lpwr_enter_stop(void) {
-    chSysLock();
-    lpwr_exti_init();
-    chSysUnlock();
-
     chSysDisable();
+    lpwr_exti_init();
     mcu_stop_mode();
     lpwr_clock_enable();
     matrix_init_pins();
