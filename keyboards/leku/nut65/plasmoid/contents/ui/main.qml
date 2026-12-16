@@ -20,6 +20,8 @@ PlasmoidItem {
     property bool loading: true
     property string transport: ""
     property string errorKind: ""
+    property bool hidBpfMissing: false
+    property bool hidBpfWarningDismissed: false
 
     property int blBrightness: 255
     property int blEffect: 1
@@ -223,6 +225,10 @@ PlasmoidItem {
                     root.connected = true;
                     root.errorKind = "";
                     root.transport = res.transport || "";
+                    root.hidBpfMissing = !!res.hidBpfMissing;
+                    if (!root.hidBpfMissing) {
+                        root.hidBpfWarningDismissed = false;
+                    }
                     // QMK VIA uses scale8(255, 160) = 159 -> GET returns 253 as its 100% max
                     root.blBrightness = res.backlight.brightness >= 253 ? 255 : res.backlight.brightness;
                     root.blEffect = res.backlight.effect;
@@ -383,10 +389,40 @@ PlasmoidItem {
                     width: parent.width
                     spacing: Kirigami.Units.largeSpacing
 
+                    Kirigami.InlineMessage {
+                        id: hidBpfWarning
+                        Layout.fillWidth: true
+                        Layout.topMargin: Kirigami.Units.largeSpacing
+                        Layout.leftMargin: Kirigami.Units.largeSpacing
+                        Layout.rightMargin: Kirigami.Units.largeSpacing
+                        type: Kirigami.MessageType.Warning
+                        showCloseButton: true
+                        text: i18n("2.4G NKRO HID-BPF fix not detected; keys beyond 6-key rollover will be dropped.")
+
+                        Binding {
+                            target: hidBpfWarning
+                            property: "visible"
+                            value: root.transport === "2.4G" && root.hidBpfMissing && !root.hidBpfWarningDismissed
+                        }
+
+                        onVisibleChanged: {
+                            if (!visible && root.expanded && root.connected && root.hidBpfMissing && root.transport === "2.4G") {
+                                root.hidBpfWarningDismissed = true;
+                            }
+                        }
+                        actions: [
+                            Kirigami.Action {
+                                icon.name: "help-about"
+                                text: i18n("Setup Guide")
+                                onTriggered: Qt.openUrlExternally("https://github.com/d-avery/qmk-firmware-nut65-turbo/blob/main/keyboards/leku/nut65/readme.md#linux-24g-nkro-fix-hid-bpf")
+                            }
+                        ]
+                    }
+
                     // --- Section 1: Key Backlight ---
                     ColumnLayout {
                         Layout.fillWidth: true
-                        Layout.topMargin: Kirigami.Units.largeSpacing
+                        Layout.topMargin: hidBpfWarning.visible ? 0 : Kirigami.Units.largeSpacing
                         Layout.leftMargin: Kirigami.Units.largeSpacing
                         Layout.rightMargin: Kirigami.Units.largeSpacing
                         spacing: Kirigami.Units.smallSpacing

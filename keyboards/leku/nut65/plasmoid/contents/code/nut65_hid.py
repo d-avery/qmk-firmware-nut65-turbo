@@ -121,6 +121,40 @@ def find_candidates():
     return [(path, transport) for _, path, transport in candidates]
 
 
+def check_2g4_hid_bpf_missing():
+    """Return True if a NUT65 2.4G dongle NKRO interface has the unpatched 0x81 0x00 descriptor."""
+    for sys_dir in sorted(glob.glob("/sys/class/hidraw/hidraw*/device")):
+        try:
+            with open(f"{sys_dir}/uevent", "r", encoding="utf-8", errors="ignore") as f:
+                uevent = f.read()
+        except OSError:
+            continue
+
+        hid_id = ""
+        for line in uevent.splitlines():
+            if line.startswith("HID_ID="):
+                hid_id = line.split("=", 1)[1].upper()
+                break
+
+        if VENDOR_ID not in hid_id or PRODUCT_ID not in hid_id:
+            continue
+
+        try:
+            with open(f"{sys_dir}/report_descriptor", "rb") as f:
+                rdesc = f.read(64)
+        except OSError:
+            continue
+
+        if (
+            len(rdesc) == 43
+            and rdesc[6:10] == b"\x05\x07\x19\x00"
+            and rdesc[16:21] == b"\x95\x78\x75\x01\x81"
+        ):
+            return rdesc[21] == 0x00
+
+    return False
+
+
 def open_active_device():
     candidates = find_candidates()
     if not candidates:
@@ -192,6 +226,7 @@ def cmd_get():
         return {
             "connected": True,
             "transport": transport,
+            "hidBpfMissing": (transport == "2.4G") and check_2g4_hid_bpf_missing(),
             "backlight": {
                 "brightness": bl_bri[0],
                 "effect": bl_eff[0],
