@@ -1176,11 +1176,6 @@ void hs_reset_settings(void) {
 }
 
 void lpwr_wakeup_hook(void) {
-    if (wireless_get_current_devs() == DEVS_USB && USB_DRIVER.state == USB_STOP) {
-        usb_transport_reconnect();
-        wireless_devs_change(!DEVS_USB, DEVS_USB, false);
-    }
-
     hs_mode_scan(false, confinfo.devs, confinfo.last_btdevs);
 
 #ifdef LED_POWER_EN_PIN

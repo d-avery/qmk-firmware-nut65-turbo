@@ -128,10 +128,11 @@ Summary of changes made on top of the stock Weikav / LEKU NUT65 firmware:
 * **Fixed WB32 STOP mode & EXTI bugs:**
   * Fixed bitshift typo `NVIC->ICPR[i] = (0x01UL < j)` → `<<` in `lpwr_wb32.c` that failed to clear pending NVIC interrupts before `__WFI()`.
   * Fixed an interrupt-masking race in `lowpower.c` / `lpwr_wb32.c`: `lpwr_exti_init()` ran under `chSysLock()`, but `palEnableLineEvent()` unlocked interrupts before `irqInit()`, allowing a pending EXTI to fire `palcallback()` and call `irqDeinit()` before `__WFI()`. Switched to `chSysDisable()` + `palEnableLineEventI()` / `palDisableLineEventI()`.
+  * Removed `nvicEnableVector(USBP_WKUP_IRQn, 6)` in `wls.c` (unhandled vector pointing to `_unhandled_exception`).
 
 ### Wireless Stack & NKRO
 * **Fixed 2.4G / Bluetooth NKRO bugs (`wireless_send_nkro()`):** Fixed out-of-bounds reads/writes on the 6KRO/NKRO buffers, duplicate key slots across 6KRO and NKRO reports, and a bounded 50 ms wait on `smsg_is_busy()` instead of an unbounded spin.
-* **Fixed UART message queue retry loop (`module.c`):** Fixed `smsg_retry = 0` reset bug that prevented failed wireless module packets from ever timing out and popping.
+* **Fixed UART message queue bugs (`module.c`):** Fixed `smsg_retry = 0` reset bug that prevented failed wireless module packets from ever timing out and popping, and added bounds checks in `md_receive_msg_task()` to prevent corrupted raw packet lengths from overflowing `md_rev_payload`.
 * **Added Linux `hid-bpf` fixup (`hid-bpf/0010-Weikav__NUT65-2g4-nkro.bpf.c`):** Patches the 2.4G dongle's buggy NKRO HID descriptor (`Input (Array)` → `Input (Variable)`) so keys 7+ work over 2.4G on Linux.
 
 ### Hardware & Keymap Cleanup

@@ -235,7 +235,6 @@ void lpwr_exti_init_hook(void) {
     palEnableLineEventI(HS_BAT_CABLE_PIN, PAL_EVENT_MODE_RISING_EDGE);
     if (!travel_lock) {
         palEnableLineEventI(A12, PAL_EVENT_MODE_RISING_EDGE);
-        nvicEnableVector(USBP_WKUP_IRQn, 6);
     }
 }
 
