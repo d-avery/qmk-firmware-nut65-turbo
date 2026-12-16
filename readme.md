@@ -8,7 +8,7 @@ Custom, trimmed QMK/VIA firmware fork focused solely on the **Weikav / LEKU NUT6
 
 Every other keyboard has been stripped out (leaving only QMK core, [`keyboards/leku/nut65`](keyboards/leku/nut65/), and the shared [`keyboards/linker/wireless`](keyboards/linker/wireless/) stack it depends on) to keep the repository small and focused.
 
-## What's Improved Over Stock Firmware
+## Improvements Over Stock Firmware
 
 * **Instant USB switching:** Fixed the 5–20 s connection stalls when switching to USB (`Fn + T`) or waking from sleep.
 * **No more dropped keypresses:** Fixed a stock bug that triggered random sleep/dropped keys after switching between USB and wireless.
