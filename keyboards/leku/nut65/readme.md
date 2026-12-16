@@ -128,6 +128,7 @@ Summary of changes made on top of the stock Weikav / LEKU NUT65 firmware:
 * **Eliminated indicator flicker & EEPROM wear:** Rendered solid charging/battery LEDs directly (no 50 Hz flicker), debounced VIA slider/color EEPROM writes by 1.5 s, and removed unused `rgb_record` bloat.
 
 ### Travel Lock & Low-Power Sleep
+* **Fixed dropped keypresses & spurious sleep after mode switching (`wls.c`, `nut65.c`):** Stock `hs_rgb_blink_hook()` kept running in USB mode against stale wireless state and checked `elapsed >= timeout` even when Sleep Timeout was `Never` (`timeout == 0`), repeatedly firing `lpwr_set_timeout_manual(true)` and dropping keypresses after switching between USB and wireless. Added `DEVS_USB` early return, `timeout > 0` guard, and the missing `suspend_wakeup_init()` on `KC_USB`.
 * **Added Travel Lock (`TRV_LCK`, `Fn + Right Shift + Insert` on `default`):** Puts LEDs, USB, wireless radio, and MCU into WB32 STOP LP4 deep sleep with only `Insert` and USB VBUS armed for wake (`Caps Lock + Right Shift + Insert` with anti-mash combo verification, or USB plug-in with 50 ms debounce so unplugging USB does not wake the keyboard).
 * **Fixed WB32 STOP mode & EXTI bugs:**
   * Fixed bitshift typo `NVIC->ICPR[i] = (0x01UL < j)` → `<<` in `lpwr_wb32.c` that failed to clear pending NVIC interrupts before `__WFI()`.
