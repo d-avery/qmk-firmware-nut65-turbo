@@ -51,10 +51,12 @@ Load [`NUT65.json`](NUT65.json) in VIA's **Design** tab (with V3 definitions ena
 | `Fn + 1`–`=` | `F1`–`F12` |
 | `Fn + Ins / Del` | `Home` / `End` |
 | `Fn + , / . / /` | Previous / Next / Play-Pause |
+| `Fn + Backspace` | Toggle Key Backlight On / Off (`RGB_TOG`) |
+| `Fn + \` | Toggle Front Light Bar On / Off (`RL_TOG`) |
 | `Fn + Up / Down / Left` | Backlight Brightness + / - / Hue |
 | `Fn + PgUp / PgDn / Right` | Front Light Bar Brightness + / - / Hue |
 | `Fn + LCtrl` | Toggle Charging / Battery Indicator LED |
-| `Caps Lock` (hold) | Layer 2 (`Esc` = `` ` ``, `1`–`=` = `F1`–`F12`, `Ins` = `PrtSc`, `Q`/`W` = `Macro 0`/`1`) |
+| `Caps Lock` (hold) | Layer 2 (`Esc` = `` ` ``, `1`–`=` = `F1`–`F12`, `Ins` = `PrtSc`, `Q`/`W` = `F19`/`F24`) |
 | `Caps Lock + RShift + Esc` | Enter DFU Bootloader (`QK_BOOT`) |
 | `Caps Lock + RShift + 1` | Clear EEPROM / Reset Settings (hold 3 s) |
 | `Caps Lock + RShift + Ins` | Enter / Wake from Travel Lock (USB plug-in also wakes) |
