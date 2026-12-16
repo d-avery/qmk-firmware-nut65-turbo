@@ -15,7 +15,7 @@ Every other keyboard has been stripped out (leaving only QMK core, [`keyboards/l
 * **Independent Front Light Bar in VIA:** Replaced the music-reactive mode with a standard configurable RGB zone (independent effects, color, speed, and brightness). Turning key backlight off no longer kills the light bar or status LEDs.
 * **Travel Lock (backpack deep sleep):** Lock the keyboard (`Fn + Right Shift + Insert`) without flipping the switch under `Tab`. Ignores accidental key mashing and wakes only on `Caps Lock + Right Shift + Insert` or plugging in USB-C.
 * **Working Low-Latency Mode:** Actually switches between 1 ms and 8 ms debounce instead of being a no-op.
-* **Working Sleep Timeout & better battery handling:** VIA Sleep Timeout options above 5 minutes (10 / 20 / 30 min and Never) now work, low-battery shutdown is fixed, and `Fn + Space` rounds battery bars cleanly (`91–100%` = all 10 keys).
+* **Working Sleep Timeout & better battery life:** VIA Sleep Timeout options above 5 minutes (10 / 20 / 30 min and Never) now work, the 5 V LED rail powers down automatically when RGB and indicators are off, low-battery shutdown is fixed, and `Fn + Space` rounds battery bars cleanly (`91–100%` = all 10 keys).
 * **Wireless & 2.4G NKRO fixes:** Fixed wireless NKRO bugs and included a Linux `hid-bpf` fixup so 2.4G NKRO works on Linux too.
 * **General cleanup:** Removed indicator LED flicker, phantom hardware definitions, unused Mac layers, and `rgb_record` bloat.
 

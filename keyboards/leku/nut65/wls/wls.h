@@ -73,6 +73,7 @@ extern void    hs_set_indicator_leds(bool enable);
 extern void    eeconfig_confinfo_update(void);
 extern void    eeconfig_confinfo_mark_dirty(void);
 extern void    hs_reset_settings(void);
+extern void    led_rail_set_power(bool on);
 
 bool hs_rgb_blink_hook(void);
 bool hs_mode_scan(bool update, uint8_t mode, uint8_t last_btdev);

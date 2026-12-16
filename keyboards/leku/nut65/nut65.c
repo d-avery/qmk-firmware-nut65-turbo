@@ -4,6 +4,7 @@
 #include QMK_KEYBOARD_H
 #include "wls/wls.h"
 #include "lightbar.h"
+#include "ws2812.h"
 
 #ifdef WIRELESS_ENABLE
 #    include "wireless.h"
@@ -22,6 +23,8 @@ enum layers {
 
 #define CONFINFO_MAGIC 0xA5
 #define CONFINFO_SAVE_DEBOUNCE_MS 1500
+#define LED_RAIL_IDLE_OFF_MS 500
+#define LED_RAIL_REFLASH_MS 15
 
 typedef struct PACKED {
     uint8_t magic;
@@ -62,9 +65,12 @@ bool            bat_query_flag            = false;
 uint16_t        hs_deb                = DEBOUNCE;
 bool            start_paoma_flag      = true;
 
-static bool     linker_ok    = false;
-static uint32_t linker_time  = 0;
-bool            linker_blink = false;
+static bool     linker_ok            = false;
+static uint32_t linker_time          = 0;
+bool            linker_blink         = false;
+static bool     led_rail_powered     = true;
+static uint32_t led_rail_idle_timer  = 0;
+static uint32_t led_rail_reflash_tmr = 0;
 
 void hs_reset_settings(void);
 void hs_color_test(void);
@@ -72,6 +78,7 @@ void hs_rgb_blink_hook_user(void);
 void bat_indicators_hook(uint8_t index);
 void nkr_indicators_hook(uint8_t index);
 void wireless_devs_change_kb(uint8_t old_devs, uint8_t new_devs, bool reset);
+static bool led_rail_needed(void);
 
 static bool bat_low_blink_on = false;
 
@@ -294,10 +301,10 @@ void keyboard_post_init_kb(void) {
 
 #ifdef HS_LED_BOOSTING_PIN
     gpio_set_pin_output(HS_LED_BOOSTING_PIN);
-    gpio_write_pin_high(HS_LED_BOOSTING_PIN);
 #endif
 
-    lightbar_mux_init();
+    led_rail_powered = false;
+    led_rail_set_power(true);
 
     /* Keep rgb_matrix enabled while awake so independent Front Light Bar and
      * status indicators keep rendering even when key backlight is toggled off
@@ -338,27 +345,18 @@ void usb_power_disconnect(void) {
 }
 
 void suspend_power_down_kb(void) {
-#    ifdef LED_POWER_EN_PIN
-    gpio_write_pin_low(LED_POWER_EN_PIN);
-#    endif
-
-#    ifdef HS_LED_BOOSTING_PIN
-    gpio_write_pin_low(HS_LED_BOOSTING_PIN);
-#    endif
+    led_rail_set_power(false);
 
     suspend_power_down_user();
 }
 
 void suspend_wakeup_init_kb(void) {
-#    ifdef LED_POWER_EN_PIN
-    gpio_write_pin_high(LED_POWER_EN_PIN);
-#    endif
-
-#    ifdef HS_LED_BOOSTING_PIN
-    gpio_write_pin_high(HS_LED_BOOSTING_PIN);
-#    endif
-
-    lightbar_mux_init();
+    led_rail_idle_timer = 0;
+    if (led_rail_needed()) {
+        led_rail_set_power(true);
+    } else {
+        lightbar_mux_init();
+    }
 
     /* Avoid restarting wireless/USB indicator blinking when USB is already active. */
     if (!(wireless_get_current_devs() == DEVS_USB && USB_DRIVER.state == USB_ACTIVE)) {
@@ -983,6 +981,101 @@ static void wb32_usb_ep0_kick(void) {
     nvicEnableVector(WB32_USB1_NUMBER, WB32_USB_USB1_IRQ_PRIORITY);
 }
 
+static bool led_rail_needed(void) {
+    if (start_paoma_flag || test_white_light_flag || bat_query_flag) {
+        return true;
+    }
+
+    if (rgb_matrix_is_enabled() && rgb_matrix_get_flags() != LED_FLAG_NONE && rgb_matrix_get_val() > 0) {
+        return true;
+    }
+
+    uint8_t lb_mode = lightbar_get_mode();
+    if (lightbar_is_enabled() && lb_mode != LB_MODE_OFF && lightbar_get_val() > 0) {
+        if (lb_mode != LB_MODE_SYNC || rgb_matrix_get_flags() != LED_FLAG_NONE) {
+            return true;
+        }
+    }
+
+    if ((USB_DRIVER.state == USB_ACTIVE || *md_getp_state() == MD_STATE_CONNECTED) &&
+        host_keyboard_led_state().caps_lock) {
+        return true;
+    }
+
+    if (keymap_config.no_gui) {
+        return true;
+    }
+
+    if (confinfo.indicator_en && (charging_state || (*md_getp_bat() <= BATTERY_CAPACITY_LOW))) {
+        return true;
+    }
+
+#ifdef WIRELESS_ENABLE
+    if (wls_rgb_indicator_timer != 0) {
+        return true;
+    }
+#endif
+
+    for (uint8_t i = 0; i < RGB_MATRIX_BLINK_COUNT; i++) {
+        if (blink_rgbs[i].index != RGB_MATRIX_BLINK_INDEX_BAT && blink_rgbs[i].remain_time != 0) {
+            return true;
+        }
+    }
+
+    return false;
+}
+
+void led_rail_set_power(bool on) {
+    if (on) {
+        if (!led_rail_powered) {
+#ifdef HS_LED_BOOSTING_PIN
+            gpio_write_pin_high(HS_LED_BOOSTING_PIN);
+#endif
+#ifdef LED_POWER_EN_PIN
+            gpio_write_pin_high(LED_POWER_EN_PIN);
+#endif
+            lightbar_mux_init();
+            led_rail_powered     = true;
+            led_rail_reflash_tmr = timer_read32() | 1U;
+        }
+        led_rail_idle_timer = 0;
+    } else {
+        if (led_rail_powered) {
+#ifdef LED_POWER_EN_PIN
+            gpio_write_pin_low(LED_POWER_EN_PIN);
+#endif
+#ifdef HS_LED_BOOSTING_PIN
+            gpio_write_pin_low(HS_LED_BOOSTING_PIN);
+#endif
+            led_rail_powered = false;
+        }
+        led_rail_reflash_tmr = 0;
+    }
+}
+
+static void led_rail_power_task(void) {
+    if (travel_lock || lower_sleep || lpwr_get_state() != LPWR_NORMAL) {
+        return;
+    }
+
+    if (led_rail_needed()) {
+        led_rail_set_power(true);
+    } else if (led_rail_powered) {
+        if (!led_rail_idle_timer) {
+            led_rail_idle_timer = timer_read32() | 1U;
+        } else if (timer_elapsed32(led_rail_idle_timer) >= LED_RAIL_IDLE_OFF_MS) {
+            led_rail_set_power(false);
+            led_rail_idle_timer = 0;
+        }
+    }
+
+    if (led_rail_reflash_tmr && led_rail_powered && timer_elapsed32(led_rail_reflash_tmr) >= LED_RAIL_REFLASH_MS) {
+        extern rgb_led_t rgb_matrix_ws2812_array[RGB_MATRIX_LED_COUNT];
+        ws2812_setleds(rgb_matrix_ws2812_array, RGB_MATRIX_LED_COUNT);
+        led_rail_reflash_tmr = 0;
+    }
+}
+
 void housekeeping_task_user(void) {
     uint8_t         hs_now_mode;
     static uint8_t  last_charge_mode = 0xFF;
@@ -1063,6 +1156,9 @@ void housekeeping_task_user(void) {
     if (confinfo_dirty && timer_elapsed32(confinfo_dirty_timer) >= CONFINFO_SAVE_DEBOUNCE_MS) {
         eeconfig_confinfo_update();
     }
+
+    /* Dynamically gate LED 5V boost & power rail when all zones and indicators are off. */
+    led_rail_power_task();
 
     static bool bat_once_flag = false;
     if (!bat_once_flag) {
@@ -1214,15 +1310,12 @@ void hs_reset_settings(void) {
 void lpwr_wakeup_hook(void) {
     hs_mode_scan(false, confinfo.devs, confinfo.last_btdevs);
 
-#ifdef LED_POWER_EN_PIN
-    gpio_write_pin_high(LED_POWER_EN_PIN);
-#endif
-
-#ifdef HS_LED_BOOSTING_PIN
-    gpio_write_pin_high(HS_LED_BOOSTING_PIN);
-#endif
-
-    lightbar_mux_init();
+    led_rail_idle_timer = 0;
+    if (led_rail_needed()) {
+        led_rail_set_power(true);
+    } else {
+        lightbar_mux_init();
+    }
 }
 
 void hs_color_test(void) {

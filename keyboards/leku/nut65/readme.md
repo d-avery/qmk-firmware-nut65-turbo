@@ -133,7 +133,7 @@ Then enable **NUT65 Keyboard** in your System Tray settings (or add it to a pane
 * **Independent Front Light Bar:** Replaced the music-reactive bar with a plain VIA-configurable RGB zone (independent effects, color, speed, and brightness). Turning key backlight off keeps the light bar and status LEDs working.
 * **Travel Lock:** Backpack deep sleep (`Fn + Right Shift + Insert`) without touching the physical switch under `Tab`, ignoring key mashing and USB unplugs.
 * **Working Low-Latency Mode:** Actually toggles between 1 ms and 8 ms debounce (stock firmware ignored the setting).
-* **Working Sleep Timeout & battery fixes:** VIA sleep timeouts of 10 / 20 / 30 min and Never now work (stock was capped at 5 min), low-battery sleep and USB suspend power draw are fixed, and `Fn + Space` rounds battery bars properly (`91–100%` lights all 10 keys).
+* **Working Sleep Timeout & better battery life:** VIA sleep timeouts of 10 / 20 / 30 min and Never now work (stock was capped at 5 min), the 5 V LED rail automatically powers off when both RGB zones and all status indicators are off (greatly extending RGB-off wireless battery life), low-battery sleep is fixed, and `Fn + Space` rounds battery bars properly (`91–100%` lights all 10 keys).
 * **Wireless & 2.4G NKRO fixes:** Fixed wireless NKRO and UART stability bugs, plus an optional Linux `hid-bpf` fixup for 2.4G NKRO.
 * **General cleanup:** Eliminated indicator LED flicker, reduced EEPROM wear on VIA sliders, and stripped dead hardware/Mac/recording code.
 

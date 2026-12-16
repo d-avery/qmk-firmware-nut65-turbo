@@ -36,6 +36,9 @@ Detailed under-the-hood breakdown of every firmware fix and architectural change
   * Unselects 14/15 matrix columns (`setPinInputHigh`), drives `Insert`'s column low, disables EXTI on all other rows, `UART_RX_PIN`, and `A12` so only `Insert` and `HS_BAT_CABLE_PIN` (`A7`) can wake STOP.
   * Verifies `Caps Lock + Right Shift + Insert` over 2 consecutive 10 ms scans (rejecting >4-key bag mashing) or 50 ms steady-HIGH on `HS_BAT_CABLE_PIN` (ignoring USB-unplug contact bounce).
   * Loops rejected wakes directly back into `lpwr_enter_stop()` via `lpwr_should_reenter_stop_hook()` and blocks all key events in `pre_process_record_kb()` while locked, sleeping, or waiting for wake-combo release.
+* **Dynamic LED-rail power gating (`nut65.c`, `wls.c`):**
+  * Automatically powers down `LED_POWER_EN_PIN` (`A8`) and `HS_LED_BOOSTING_PIN` (`A9`) after 500 ms (`LED_RAIL_IDLE_OFF_MS`) whenever both Key Backlight and Front Light Bar are off (or at 0 brightness) and no status indicator, blink, battery query, or charging/low-battery LED is active — eliminating idle WS2812 + 5 V boost quiescent draw (~70–100 mA) while awake without stopping `rgb_matrix_indicators_advanced_kb()` or battery monitoring.
+  * Powers the rail back on immediately whenever any zone or indicator becomes active, with a non-blocking 15 ms post-wake `ws2812_setleds()` re-flush (`LED_RAIL_REFLASH_MS`) once the 5 V boost rail settles.
 * **Hardened low-battery sleep, USB suspend & battery display (`nut65.c`, `wls.c`):**
   * Hardened 0%-battery `lower_sleep` with full row/UART/`A12` EXTI isolation, 50 ms USB-insert debounce, immediate STOP re-entry, and removal of the unpumped `md_send_devctrl` + `wait_ms(200)` stall before `__WFI()`.
   * Cut `HS_LED_BOOSTING_PIN` (`A9`) alongside `LED_POWER_EN_PIN` (`A8`) in `suspend_power_down_kb()`.

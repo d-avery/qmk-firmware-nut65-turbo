@@ -266,14 +266,7 @@ void palcallback_cb(uint8_t line) {
 }
 
 void lpwr_stop_hook_pre(void) {
-#ifdef LED_POWER_EN_PIN
-    gpio_write_pin_low(LED_POWER_EN_PIN);
-#endif
-
-#ifdef HS_LED_BOOSTING_PIN
-    gpio_write_pin_low(HS_LED_BOOSTING_PIN);
-#endif
-
+    led_rail_set_power(false);
     lightbar_mux_sleep();
 
     state = false;
