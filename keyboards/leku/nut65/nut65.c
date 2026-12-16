@@ -1070,9 +1070,11 @@ static void led_rail_power_task(void) {
     }
 
     if (led_rail_reflash_tmr && led_rail_powered && timer_elapsed32(led_rail_reflash_tmr) >= LED_RAIL_REFLASH_MS) {
-        extern rgb_led_t rgb_matrix_ws2812_array[RGB_MATRIX_LED_COUNT];
-        ws2812_setleds(rgb_matrix_ws2812_array, RGB_MATRIX_LED_COUNT);
-        led_rail_reflash_tmr = 0;
+        if (WS2812_SPI_DRIVER.state == SPI_READY) {
+            extern rgb_led_t rgb_matrix_ws2812_array[RGB_MATRIX_LED_COUNT];
+            ws2812_setleds(rgb_matrix_ws2812_array, RGB_MATRIX_LED_COUNT);
+            led_rail_reflash_tmr = 0;
+        }
     }
 }
 
