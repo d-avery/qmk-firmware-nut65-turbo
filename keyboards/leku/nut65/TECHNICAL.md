@@ -29,8 +29,9 @@ Detailed under-the-hood breakdown of every firmware fix and architectural change
 
 * **Fixed dropped keypresses & spurious sleep after mode switching (`wls.c`, `nut65.c`):**
   * Stock `hs_rgb_blink_hook()` still ran in `DEVS_USB` against stale wireless module state and evaluated `timer_elapsed32(...) >= timeout` even when Sleep Timeout was `Never` (`timeout == 0`), repeatedly firing `lpwr_set_timeout_manual(true)`. Added `DEVS_USB` early return, `timeout > 0` guard, and the missing `suspend_wakeup_init()` on `KC_USB`.
-* **Fixed VIA Wireless Sleep Timeout capped at 5 minutes (`lowpower.h`, `nut65.c`, `wls.c`):**
+* **Fixed VIA Wireless Sleep Timeout & auto-sleep wake race (`lowpower.c`, `lowpower.h`, `nut65.c`, `wls.c`):**
   * Stock `lowpower.c` hardcoded `LPWR_TIMEOUT = 300000` (5 min) and never exported or called `lpwr_set_timeout_value()`. Exported `lpwr_set_timeout_value()` and synced it to `hs_sleep_timeout_to_ms()` on boot, reset, and VIA changes so `10 / 20 / 30 min` and `Never` actually work.
+  * Eliminated the stock dual-timer sleep race between `lowpower.c` (`last_input_activity_elapsed()`) and `wls.c` (`hs_rgb_blink_hook()`) that could set a stale `manual_timeout` across sleep/wake and bounce the board back into sleep while leaving a wake key repeating: guarded `hs_rgb_blink_hook()` to `LPWR_NORMAL`, removed its redundant connected idle-sleep trigger, added `clear_keyboard()` in `lpwr_presleep_cb()`, cleared `manual_timeout` in `lpwr_wakeup_cb()`, and reset `last_matrix_activity_trigger()` on VIA commands.
 * **Added Travel Lock (`TRV_LCK`, `nut65.c`, `wls.c`, `lowpower.c`):**
   * Powers down LEDs (`A8`, `A9`), USB, and wireless radio (`MD_SND_CMD_DEVCTRL_USB` queued before `LPWR_PRESLEEP`), then enters WB32 STOP LP4 deep sleep.
   * Unselects 14/15 matrix columns (`setPinInputHigh`), drives `Insert`'s column low, disables EXTI on all other rows, `UART_RX_PIN`, and `A12` so only `Insert` and `HS_BAT_CABLE_PIN` (`A7`) can wake STOP.
