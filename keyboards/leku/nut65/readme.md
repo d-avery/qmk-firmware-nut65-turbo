@@ -73,13 +73,15 @@ Full NKRO works out of the box in USB wired mode. In 2.4G wireless mode, the don
    git clone https://gitlab.freedesktop.org/libevdev/udev-hid-bpf.git
    cp keyboards/leku/nut65/hid-bpf/0010-Weikav__NUT65-2g4-nkro.bpf.c udev-hid-bpf/src/bpf/testing/
    ```
-2. `udev-hid-bpf` uses an explicit file list in `src/bpf/testing/meson.build` (not globbing). Replace the list of `.bpf.c` files in `udev-hid-bpf/src/bpf/testing/meson.build` so it builds **only** `'0010-Weikav__NUT65-2g4-nkro.bpf.c'` (this also skips unrelated BPFs such as XPPen that can hit BPF stack-limit errors on newer `clang`):
+2. `udev-hid-bpf` uses explicit file lists (`tracing_sources` for kernel 6.3+ and `sources` for kernel 6.11+ `struct_ops`-only) in `src/bpf/testing/meson.build`. Clear both lists so only this fixup is built (skipping unrelated BPFs such as XPPen that can hit BPF stack-limit errors on newer `clang`):
    ```meson
+   tracing_sources = [
+       '0010-Weikav__NUT65-2g4-nkro.bpf.c',
+   ]
+
    sources = [
-     '0010-Weikav__NUT65-2g4-nkro.bpf.c',
    ]
    ```
-   *(If your checkout uses a slightly different variable name in `src/bpf/testing/meson.build`, keep the existing variable name and leave only `'0010-Weikav__NUT65-2g4-nkro.bpf.c'` inside its list.)*
 3. Configure, compile, and install only the `testing` set:
    ```sh
    cd udev-hid-bpf
@@ -88,8 +90,9 @@ Full NKRO works out of the box in USB wired mode. In 2.4G wireless mode, the don
    sudo ninja -C builddir install
    sudo udevadm control --reload-rules
    ```
-4. Unplug and replug the 2.4G dongle. You can verify the patch is active with:
+4. Unplug and replug the 2.4G dongle. You can verify the fixup is attached via:
    ```sh
-   sudo grep -l "95 78 75 01 81 02" /sys/kernel/debug/hid/*342D:E51A*/rdesc
+   sudo udev-hid-bpf list-bpf-programs
    ```
+   *(Note: line 1 of `/sys/kernel/debug/hid/*/rdesc` displays the raw pre-fixup USB bytes, while the parsed `Field(0)` section below it reflects the patched `Usage(120)` / `Flags( Variable Absolute )` descriptor.)*
    Full NKRO should now work in 2.4G wireless mode.

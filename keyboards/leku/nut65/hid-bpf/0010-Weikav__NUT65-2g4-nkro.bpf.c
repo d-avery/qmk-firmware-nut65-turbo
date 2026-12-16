@@ -61,10 +61,10 @@ int probe(struct hid_bpf_probe_args *ctx)
     return 0;
 }
 
-SEC("struct_ops/hid_rdesc_fixup")
+SEC(HID_BPF_RDESC_FIXUP)
 int BPF_PROG(nut65_2g4_nkro_rdesc_fixup, struct hid_bpf_ctx *hctx)
 {
-    __u8 *data = hid_bpf_get_data(hctx, 0 /* offset */, 4096 /* size */);
+    __u8 *data = hid_bpf_get_data(hctx, 0 /* offset */, HID_MAX_DESCRIPTOR_SIZE);
     if (!data)
         return 0; /* EPERM */
 
@@ -76,8 +76,7 @@ int BPF_PROG(nut65_2g4_nkro_rdesc_fixup, struct hid_bpf_ctx *hctx)
     return 0;
 }
 
-SEC(".struct_ops.link")
-struct hid_bpf_ops nut65_2g4_nkro = {
+HID_BPF_OPS(nut65_2g4_nkro) = {
     .hid_rdesc_fixup = (void *)nut65_2g4_nkro_rdesc_fixup,
 };
 
