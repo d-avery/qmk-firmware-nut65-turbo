@@ -1,36 +1,38 @@
-# Quantum Mechanical Keyboard Firmware
+# QMK Firmware — Weikav / LEKU NUT65 Turbo
 
-[![Current Version](https://img.shields.io/github/tag/qmk/qmk_firmware.svg)](https://github.com/qmk/qmk_firmware/tags)
-[![Discord](https://img.shields.io/discord/440868230475677696.svg)](https://discord.gg/qmk)
-[![Docs Status](https://img.shields.io/badge/docs-ready-orange.svg)](https://docs.qmk.fm)
-[![GitHub contributors](https://img.shields.io/github/contributors/qmk/qmk_firmware.svg)](https://github.com/qmk/qmk_firmware/pulse/monthly)
-[![GitHub forks](https://img.shields.io/github/forks/qmk/qmk_firmware.svg?style=social&label=Fork)](https://github.com/qmk/qmk_firmware/)
+Custom, trimmed QMK/VIA firmware fork focused solely on the **Weikav / LEKU NUT65** (`WB32FQ95`, tri-mode USB / 2.4G / 3× Bluetooth).
 
-This is a keyboard firmware based on the [tmk\_keyboard firmware](https://github.com/tmk/tmk_keyboard) with some useful features for Atmel AVR and ARM controllers, and more specifically, the [OLKB product line](https://olkb.com), the [ErgoDox EZ](https://ergodox-ez.com) keyboard, and the Clueboard product line.
+Every other keyboard has been stripped out (leaving only QMK core, [`keyboards/leku/nut65`](keyboards/leku/nut65/), and the shared [`keyboards/linker/wireless`](keyboards/linker/wireless/) stack it depends on) to keep the repository small and focused.
 
-## Documentation
+## What's Improved Over Stock Firmware
 
-* [See the official documentation on docs.qmk.fm](https://docs.qmk.fm)
+* **Fixed 5–20 s USB enumeration stalls:** Raised `WB32_USB_USB1_IRQ_PRIORITY`, worked around the WB32 ChibiOS USB LLD EP0 `IN_TX` → `OUTPKTRDY` race, deferred EEPROM writes on mode switch, and added clean USB reconnect handling (`Fn + T`).
+* **Independent VIA-configurable Front Light Bar:** Replaced the legacy music-reactive controller mode with a plain QMK/VIA RGB zone (`lightbar.c`) with independent effect, speed, color, and brightness (and working `RGB_TOG` / VIA Backlight Off without killing the light bar).
+* **Travel Lock (backpack deep sleep):** `Caps Lock + Right Shift + Insert` enters WB32 STOP LP4 deep sleep with LEDs and wireless radio powered down, only `Insert` + USB VBUS armed for wake, anti-mash combo verification, and 50 ms USB-insert debounce (unplugging USB does not wake it).
+* **Working Low-Latency Mode (1 ms vs 8 ms):** Fixed both the inverted boot/toggle polarity in `nut65.c` and the stock bug in `quantum/debounce/sym_defer_g.c` that ignored `hs_deb`.
+* **Wireless & 2.4G NKRO fixes:** Fixed `wireless_send_nkro()` buffer/slot bugs, UART retry hangs in `module.c`, STOP-mode EXTI/NVIC bugs in `lpwr_wb32.c`, and included a Linux `hid-bpf` fixup ([`keyboards/leku/nut65/hid-bpf/`](keyboards/leku/nut65/hid-bpf/)) for the 2.4G dongle's broken NKRO descriptor.
+* **Cleanups:** Removed unused Mac layers/keycodes, phantom rotary encoder definitions, fake 6th matrix row, `rgb_record` bloat, and indicator LED flicker.
 
-The docs are powered by [VitePress](https://vitepress.dev/). They are also viewable offline; see [Previewing the Documentation](https://docs.qmk.fm/#/contributing?id=previewing-the-documentation) for more details.
+See [`keyboards/leku/nut65/readme.md`](keyboards/leku/nut65/readme.md) for full documentation, keymap shortcuts, VIA instructions, Travel Lock usage, `hid-bpf` installation, and the complete changelog.
 
-You can request changes by making a fork and opening a [pull request](https://github.com/qmk/qmk_firmware/pulls).
+## Quick Start
 
-## Supported Keyboards
+Clone with submodules (required for ChibiOS / WB32 HAL):
 
-* [Planck](/keyboards/planck/)
-* [Preonic](/keyboards/preonic/)
-* [ErgoDox EZ](/keyboards/ergodox_ez/)
-* [Clueboard](/keyboards/clueboard/)
-* [Cluepad](/keyboards/clueboard/17/)
-* [Atreus](/keyboards/atreus/)
+```sh
+git clone --recursive https://github.com/d-avery/qmk-firmware-nut65-turbo.git
+cd qmk-firmware-nut65-turbo
+```
 
-The project also includes community support for [lots of other keyboards](/keyboards/).
+Build and flash:
 
-## Maintainers
+```sh
+qmk compile -kb leku/nut65 -km default
+qmk flash -kb leku/nut65 -km default
+```
 
-QMK is developed and maintained by Jack Humbert of OLKB with contributions from the community, and of course, [Hasu](https://github.com/tmk). The OLKB product firmwares are maintained by [Jack Humbert](https://github.com/jackhumbert), the Ergodox EZ by [ZSA Technology Labs](https://github.com/zsa), the Clueboard by [Zach White](https://github.com/skullydazed), and the Atreus by [Phil Hagelberg](https://github.com/technomancy).
+Load [`keyboards/leku/nut65/NUT65.json`](keyboards/leku/nut65/NUT65.json) in VIA's **Design** tab (V3 definitions enabled) to configure keymaps, macros, backlight, front light bar, and keyboard settings.
 
-## Official Website
+## Upstream & License
 
-[qmk.fm](https://qmk.fm) is the official website of QMK, where you can find links to this page, the documentation, and the keyboards supported by QMK.
+Based on [QMK Firmware](https://github.com/qmk/qmk_firmware) and the Weikav / LEKU vendor fork (`hangshengkeji/qmk_firmware`). Licensed under **GPL-2.0-or-later** (see [`LICENSE`](LICENSE)).
