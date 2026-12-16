@@ -78,6 +78,9 @@
         },
         {
             "key": "BT_TEST"
+        },
+        {
+            "key": "TRV_LCK"
         }
     ],
     "matrix_pins": {

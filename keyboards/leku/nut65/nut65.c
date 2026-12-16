@@ -52,8 +52,12 @@ bool            bat_full_flag         = false;
 static uint32_t ee_clr_timer          = 0;
 bool            test_white_light_flag = false;
 uint8_t         test_color_cnt        = 0;
-bool            lower_sleep           = false;
-bool            bat_query_flag        = false;
+bool            lower_sleep               = false;
+bool            travel_lock               = false;
+uint32_t        travel_lock_wake_time     = 0;
+static bool     travel_lock_pending       = false;
+static uint32_t travel_lock_pending_timer = 0;
+bool            bat_query_flag            = false;
 uint16_t        hs_deb                = DEBOUNCE;
 bool            start_paoma_flag      = true;
 
@@ -76,6 +80,7 @@ blink_rgb_t blink_rgbs[RGB_MATRIX_BLINK_COUNT] = {
     {.index = HS_RGB_BLINK_INDEX_SPI, .interval = 250, .times = 1, .color = {.r = 0xFF, .g = 0xFF, .b = 0xFF}, .blink_cb = NULL},
     {.index = HS_RGB_BLINK_INDEX_SPD, .interval = 250, .times = 1, .color = {.r = 0xFF, .g = 0xFF, .b = 0xFF}, .blink_cb = NULL},
     {.index = HS_RGB_BLINK_INDEX_DEB, .interval = 250, .times = 1, .color = {.r = 0xFF, .g = 0xFF, .b = 0xFF}, .blink_cb = NULL},
+    {.index = HS_RGB_BLINK_INDEX_TRAVEL, .interval = 120, .times = 2, .color = {.r = 0xFF, .g = 0x00, .b = 0x00}, .blink_cb = NULL},
     {.index = RGB_MATRIX_BLINK_INDEX_BAT, .interval = 500, .times = 0xFF, .color = {.r = 0x00, .g = 0x00, .b = 0x00}, .blink_cb = bat_indicators_hook},
     {.index = RGB_MATRIX_BLINK_INDEX_ALL, .interval = 250, .times = 3, .color = {.r = WIITE_B, .g = 0x00, .b = 0x00}, .blink_cb = nkr_indicators_hook},
 };
@@ -702,6 +707,23 @@ bool process_record_kb(uint16_t keycode, keyrecord_t *record) {
             return false;
         } break;
 
+        case TRV_LCK: {
+            if (record->event.pressed) {
+                if (travel_lock_wake_time && timer_elapsed32(travel_lock_wake_time) < 1500) {
+                    return false;
+                }
+                if (!travel_lock_pending) {
+                    travel_lock_pending       = true;
+                    travel_lock_pending_timer = timer_read32();
+                    rgb_matrix_blink_set_color(HS_RGB_BLINK_INDEX_TRAVEL, 0xFF, 0x00, 0x00);
+                    rgb_matrix_blink_set_remain_time(HS_RGB_BLINK_INDEX_TRAVEL, 0);
+                    rgb_matrix_blink_set_interval_times(HS_RGB_BLINK_INDEX_TRAVEL, 120, 2);
+                    rgb_matrix_blink_set(HS_RGB_BLINK_INDEX_TRAVEL);
+                }
+            }
+            return false;
+        } break;
+
         case KC_TEST: {
             if (record->event.pressed) {
                 test_white_light_flag = true;
@@ -946,6 +968,29 @@ void housekeeping_task_user(void) {
         bat_poll_timer = timer_read32();
         if (wireless_get_current_devs() == DEVS_USB) {
             md_inquire_bat();
+        }
+    }
+
+    /* Expire post-wake Travel Lock cooldown cleanly. */
+    if (travel_lock_wake_time && timer_elapsed32(travel_lock_wake_time) >= 1500) {
+        travel_lock_wake_time = 0;
+    }
+
+    /* Enter Travel Lock once the confirmation blink completes and wake-combo keys are released. */
+    if (travel_lock_pending && timer_elapsed32(travel_lock_pending_timer) >= 500) {
+        bool combo_held = matrix_is_on(TRAVEL_LOCK_WAKE_ROW, TRAVEL_LOCK_WAKE_COL) ||
+                          matrix_is_on(TRAVEL_LOCK_CAPS_ROW, TRAVEL_LOCK_CAPS_COL) ||
+                          matrix_is_on(TRAVEL_LOCK_RSHIFT_ROW, TRAVEL_LOCK_RSHIFT_COL);
+        if (!combo_held) {
+            travel_lock_pending = false;
+            clear_keyboard();
+            if (USB_DRIVER.state != USB_STOP) {
+                usb_power_disconnect();
+                usbDisconnectBus(&USBD1);
+                usbStop(&USBD1);
+            }
+            travel_lock = true;
+            lpwr_set_timeout_manual(true);
         }
     }
 

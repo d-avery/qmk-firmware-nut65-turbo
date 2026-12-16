@@ -60,6 +60,8 @@ enum via_custom_defined_id {
 };
 
 extern bool    lower_sleep;
+extern bool    travel_lock;
+extern uint32_t travel_lock_wake_time;
 extern uint8_t hs_get_sleep_timeout(void);
 extern void    hs_set_sleep_timeout(uint8_t time);
 extern bool    hs_get_low_latency(void);

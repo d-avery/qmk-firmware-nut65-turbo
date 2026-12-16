@@ -57,8 +57,16 @@ Load [`NUT65.json`](NUT65.json) in VIA's **Design** tab (with V3 definitions ena
 | `Caps Lock` (hold) | Layer 2 (`Esc` = `` ` ``, `1`–`=` = `F1`–`F12`, `Ins` = `PrtSc`, `Q`/`W` = `Macro 0`/`1`) |
 | `Caps Lock + RShift + Esc` | Enter DFU Bootloader (`QK_BOOT`) |
 | `Caps Lock + RShift + 1` | Clear EEPROM / Reset Settings (hold 3 s) |
+| `Caps Lock + RShift + Ins` | Enter / Wake from Travel Lock (USB plug-in also wakes) |
 | `Caps Lock + RShift + D` | Toggle Low-Latency Debounce (hold 3 s) |
 | `Caps Lock + RShift + N` | Toggle NKRO |
+
+## Travel Lock (Backpack Deep Sleep)
+
+Press `Caps Lock + Right Shift + Insert` (`TRV_LCK`) to put the keyboard into Travel Lock without flipping the physical switch under `Tab`. The `Insert` LED flashes red twice, and once you release the keys, the keyboard turns off all LEDs, puts the wireless radio to sleep, and enters WB32 STOP LP4 deep sleep.
+
+* **Hardware isolation:** 14 of 15 matrix columns are driven high and EXTI wake interrupts are disabled on all rows except `Insert`, so pressing any of the other 66 keys cannot wake the MCU.
+* **Wake up:** Press `Caps Lock + Right Shift + Insert` (rejects accidental multi-key mashing with >4 keys pressed), or plug in a USB-C cable.
 
 ## Linux 2.4G NKRO Fix (`hid-bpf`)
 

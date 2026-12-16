@@ -172,7 +172,8 @@
     {"name": "Light Bar Bri+", "title": "Increase Front Light Bar Brightness", "shortName": "LB_VAI"},
     {"name": "Light Bar Bri-", "title": "Decrease Front Light Bar Brightness", "shortName": "LB_VAD"},
     {"name": "LED Color Test", "title": "LED Color Test Mode", "shortName": "TEST"},
-    {"name": "BT Factory Pair", "title": "Bluetooth Unencrypted Pairing", "shortName": "BT_TEST"}
+    {"name": "BT Factory Pair", "title": "Bluetooth Unencrypted Pairing", "shortName": "BT_TEST"},
+    {"name": "Travel Lock", "title": "Deep Sleep Travel Lock (Caps+RShift+Ins or USB to wake)", "shortName": "TRV_LCK"}
   ],
   "layouts": {
     "keymap": [
