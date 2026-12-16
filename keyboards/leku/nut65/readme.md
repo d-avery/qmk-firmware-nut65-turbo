@@ -1,4 +1,4 @@
-																								# Weikav / LEKU NUT65
+# Weikav / LEKU NUT65
 
 Tri-mode (USB / 2.4G / 3× Bluetooth) 65% wireless mechanical keyboard based on the WB32FQ95 MCU, featuring per-key WS2812 RGB backlight (71 LEDs) and an independent 80-LED front RGB light bar.
 
@@ -26,7 +26,7 @@ See the [build environment setup](https://docs.qmk.fm/#/getting_started_build_to
 
 Put the keyboard into `wb32-dfu` bootloader mode using either method:
 
-* **Keycode (default keymap):** Hold `Caps Lock` + hold `Right Shift` + press `Esc` (`QK_BOOT`).
+* **Keycode (`default` keymap):** Hold `Fn` + hold `Right Shift` + press `Esc` (`QK_BOOT`). *(In `david-mode`: `Caps Lock + Right Shift + Esc`.)*
 * **Physical reset switch:** Hold the Reset button on the bottom of the PCB while connecting the USB cable.
 
 ## VIA Configuration
@@ -40,7 +40,9 @@ Load [`NUT65.json`](NUT65.json) in VIA's **Design** tab (with V3 definitions ena
 
 > **Note on hardware mux:** The front light bar hardware mux (`B6`) is held permanently low so all 80 bar LEDs are driven directly by QMK as a standard RGB zone (the legacy music-reactive IC mode is disabled).
 
-## Default Keymap Highlights
+## Default Keymap Highlights (`default`)
+
+A standard 65% ANSI layout matching the stock printed keycaps (with two spare VIA layers and a `Fn + Right Shift` utility layer). An alternate personal layout is also included in [`keymaps/david-mode`](keymaps/david-mode/keymap.c) (`qmk compile -kb leku/nut65 -km david-mode`).
 
 | Shortcut | Action |
 | --- | --- |
@@ -48,24 +50,26 @@ Load [`NUT65.json`](NUT65.json) in VIA's **Design** tab (with V3 definitions ena
 | `Fn + R` | Switch to 2.4G Wireless (hold 3 s to pair) |
 | `Fn + T` | Switch to USB Wired (also forces clean USB reconnect if not enumerated) |
 | `Fn + Space` | Show battery level on `1`–`0` row |
+| `Fn + Esc` | Clear EEPROM / Reset Settings (hold 3 s) |
 | `Fn + 1`–`=` | `F1`–`F12` |
-| `Fn + Ins / Del` | `Home` / `End` |
+| `Fn + Tab` | `` ` `` (Grave / Tilde) |
+| `Fn + H / J / K / L` | `Scroll Lock` / `Pause` / `Home` / `End` |
 | `Fn + , / . / /` | Previous / Next / Play-Pause |
-| `Fn + Backspace` | Toggle Key Backlight On / Off (`RGB_TOG`) |
-| `Fn + \` | Toggle Front Light Bar On / Off (`RL_TOG`) |
-| `Fn + Up / Down / Left` | Backlight Brightness + / - / Hue |
-| `Fn + PgUp / PgDn / Right` | Front Light Bar Brightness + / - / Hue |
+| `Fn + Backspace` / `Fn + \` | Toggle Key Backlight (`RGB_TOG`) / Cycle Backlight Effect (`RGB_MOD`) |
+| `Fn + Up / Down / Left / Right / Enter` | Backlight Brightness + / - / Speed - / + / Hue |
+| `Fn + Ins / Del` | Toggle Front Light Bar (`RL_TOG`) / Cycle Light Bar Effect (`RL_MOD`) |
+| `Fn + PgUp / PgDn / '` | Front Light Bar Brightness + / - / Hue |
 | `Fn + LCtrl` | Toggle Charging / Battery Indicator LED |
-| `Caps Lock` (hold) | Layer 2 (`Esc` = `` ` ``, `1`–`=` = `F1`–`F12`, `Ins` = `PrtSc`, `Q`/`W` = `F19`/`F24`) |
-| `Caps Lock + RShift + Esc` | Enter DFU Bootloader (`QK_BOOT`) |
-| `Caps Lock + RShift + 1` | Clear EEPROM / Reset Settings (hold 3 s) |
-| `Caps Lock + RShift + Ins` | Enter / Wake from Travel Lock (USB plug-in also wakes) |
-| `Caps Lock + RShift + D` | Toggle Low-Latency Debounce (hold 3 s) |
-| `Caps Lock + RShift + N` | Toggle NKRO |
+| `Fn + LWin` | Toggle Win Lock (`GU_TOGG`) |
+| `Fn + RAlt` | Swap Number / F-Key Row (`KC_FTOG`) |
+| `Fn + D` | Toggle Low-Latency Debounce 1 ms / 8 ms (hold 3 s) |
+| `Fn + N` | Toggle NKRO |
+| `Fn + RShift + Esc` | Enter DFU Bootloader (`QK_BOOT`) |
+| `Fn + RShift + Ins` | Enter Travel Lock (`TRV_LCK`; wake with `Caps Lock + RShift + Ins` or USB plug-in) |
 
 ## Travel Lock (Backpack Deep Sleep)
 
-Press `Caps Lock + Right Shift + Insert` (`TRV_LCK`) to put the keyboard into Travel Lock without flipping the physical switch under `Tab`. The `Insert` LED flashes red twice, and once you release the keys, the keyboard turns off all LEDs, puts the wireless radio to sleep, and enters WB32 STOP LP4 deep sleep.
+Trigger `TRV_LCK` (`Fn + Right Shift + Insert` on `default`, or `Caps Lock + Right Shift + Insert` on `david-mode`) to put the keyboard into Travel Lock without flipping the physical switch under `Tab`. The `Insert` LED flashes red twice, and once you release the keys, the keyboard turns off all LEDs, puts the wireless radio to sleep, and enters WB32 STOP LP4 deep sleep.
 
 * **Hardware isolation:** 14 of 15 matrix columns are unselected (input pull-up), `Insert`'s column is driven low, and EXTI wake interrupts are disabled on all other rows and UART RX, so pressing any of the other 66 keys or wireless UART noise cannot wake the MCU.
 * **Wake up:** Press `Caps Lock + Right Shift + Insert` (20 ms debounced, rejects accidental multi-key mashing with >4 keys pressed), or plug in a USB-C cable (50 ms debounced so unplugging USB does not trigger a false wake).
@@ -124,7 +128,7 @@ Summary of changes made on top of the stock Weikav / LEKU NUT65 firmware:
 * **Eliminated indicator flicker & EEPROM wear:** Rendered solid charging/battery LEDs directly (no 50 Hz flicker), debounced VIA slider/color EEPROM writes by 1.5 s, and removed unused `rgb_record` bloat.
 
 ### Travel Lock & Low-Power Sleep
-* **Added Travel Lock (`TRV_LCK`, `Caps Lock + Right Shift + Insert`):** Puts LEDs, USB, wireless radio, and MCU into WB32 STOP LP4 deep sleep with only `Insert` and USB VBUS armed for wake, anti-mash combo verification, and 50 ms USB-insert debounce so unplugging USB does not wake the keyboard.
+* **Added Travel Lock (`TRV_LCK`, `Fn + Right Shift + Insert` on `default`):** Puts LEDs, USB, wireless radio, and MCU into WB32 STOP LP4 deep sleep with only `Insert` and USB VBUS armed for wake (`Caps Lock + Right Shift + Insert` with anti-mash combo verification, or USB plug-in with 50 ms debounce so unplugging USB does not wake the keyboard).
 * **Fixed WB32 STOP mode & EXTI bugs:**
   * Fixed bitshift typo `NVIC->ICPR[i] = (0x01UL < j)` → `<<` in `lpwr_wb32.c` that failed to clear pending NVIC interrupts before `__WFI()`.
   * Fixed an interrupt-masking race in `lowpower.c` / `lpwr_wb32.c`: `lpwr_exti_init()` ran under `chSysLock()`, but `palEnableLineEvent()` unlocked interrupts before `irqInit()`, allowing a pending EXTI to fire `palcallback()` and call `irqDeinit()` before `__WFI()`. Switched to `chSysDisable()` + `palEnableLineEventI()` / `palDisableLineEventI()`.
@@ -138,4 +142,4 @@ Summary of changes made on top of the stock Weikav / LEKU NUT65 firmware:
 ### Hardware & Keymap Cleanup
 * **Fixed `DEB_TOG` / Low-Latency Mode:** Corrected inverted boot-vs-toggle polarity in `nut65.c` and fixed `quantum/debounce/sym_defer_g.c` checking hardcoded `DEBOUNCE` instead of `hs_deb` (which made low-latency mode a no-op).
 * **Removed dead / phantom hardware definitions:** Dropped unused rotary encoder definitions on `B6`/`B7` (conflicted with light bar mux pins), removed the dummy 6th `NO_PIN` matrix row (`6×15` → `5×15`), and stripped unused Mac-specific layers/keycodes (`_MBL`, `_MFL`, `SYS_CUT`).
-* **Updated default keymap & VIA layout:** Embedded the finalized 5-layer layout as the default `keymap.c` and updated `NUT65.json` to match.
+* **Cleaned up keymaps & VIA definition:** Kept `keymaps/default` aligned with standard 65% stock legends (with light bar & Travel Lock shortcuts), added an alternate `david-mode` keymap, and updated `NUT65.json` to match.
