@@ -135,6 +135,6 @@ Summary of changes made on top of the stock Weikav / LEKU NUT65 firmware:
 * **Added Linux `hid-bpf` fixup (`hid-bpf/0010-Weikav__NUT65-2g4-nkro.bpf.c`):** Patches the 2.4G dongle's buggy NKRO HID descriptor (`Input (Array)` → `Input (Variable)`) so keys 7+ work over 2.4G on Linux.
 
 ### Hardware & Keymap Cleanup
-* **Fixed inverted `DEB_TOG`:** Corrected low-latency debounce toggle logic (1 ms vs 8 ms).
+* **Fixed `DEB_TOG` / Low-Latency Mode:** Corrected inverted boot-vs-toggle polarity in `nut65.c` and fixed `quantum/debounce/sym_defer_g.c` checking hardcoded `DEBOUNCE` instead of `hs_deb` (which made low-latency mode a no-op).
 * **Removed dead / phantom hardware definitions:** Dropped unused rotary encoder definitions on `B6`/`B7` (conflicted with light bar mux pins), removed the dummy 6th `NO_PIN` matrix row (`6×15` → `5×15`), and stripped unused Mac-specific layers/keycodes (`_MBL`, `_MFL`, `SYS_CUT`).
 * **Updated default keymap & VIA layout:** Embedded the finalized 5-layer layout as the default `keymap.c` and updated `NUT65.json` to match.
