@@ -68,20 +68,27 @@ Full NKRO works out of the box in USB wired mode. In 2.4G wireless mode, the don
 
 ### Installing the `hid-bpf` Fixup
 
-1. Clone and build [`udev-hid-bpf`](https://gitlab.freedesktop.org/libevdev/udev-hid-bpf) (requires `clang`, `bpftool`, and `meson`/`cargo`):
+1. Clone [`udev-hid-bpf`](https://gitlab.freedesktop.org/libevdev/udev-hid-bpf) (requires `clang`, `bpftool`, `meson`, and `cargo`) and copy the fixup into `src/bpf/testing/`:
    ```sh
    git clone https://gitlab.freedesktop.org/libevdev/udev-hid-bpf.git
    cp keyboards/leku/nut65/hid-bpf/0010-Weikav__NUT65-2g4-nkro.bpf.c udev-hid-bpf/src/bpf/testing/
-   cd udev-hid-bpf
-   meson setup builddir
-   ninja -C builddir
    ```
-2. Install the compiled BPF object and udev rules (or install just the `.bpf.o` into `/etc/udev-hid-bpf/` if `udev-hid-bpf` is already installed on your system):
+2. `udev-hid-bpf` uses an explicit file list in `src/bpf/testing/meson.build` (not globbing). Replace the list of `.bpf.c` files in `udev-hid-bpf/src/bpf/testing/meson.build` so it builds **only** `'0010-Weikav__NUT65-2g4-nkro.bpf.c'` (this also skips unrelated BPFs such as XPPen that can hit BPF stack-limit errors on newer `clang`):
+   ```meson
+   sources = [
+     '0010-Weikav__NUT65-2g4-nkro.bpf.c',
+   ]
+   ```
+   *(If your checkout uses a slightly different variable name in `src/bpf/testing/meson.build`, keep the existing variable name and leave only `'0010-Weikav__NUT65-2g4-nkro.bpf.c'` inside its list.)*
+3. Configure, compile, and install only the `testing` set:
    ```sh
+   cd udev-hid-bpf
+   meson setup builddir -Dbpfs=testing
+   ninja -C builddir
    sudo ninja -C builddir install
    sudo udevadm control --reload-rules
    ```
-3. Unplug and replug the 2.4G dongle. You can verify the patch is active with:
+4. Unplug and replug the 2.4G dongle. You can verify the patch is active with:
    ```sh
    sudo grep -l "95 78 75 01 81 02" /sys/kernel/debug/hid/*342D:E51A*/rdesc
    ```
