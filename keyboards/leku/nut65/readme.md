@@ -111,38 +111,15 @@ Full NKRO works out of the box in USB wired mode. In 2.4G wireless mode, the don
    *(Note: line 1 of `/sys/kernel/debug/hid/*/rdesc` displays the raw pre-fixup USB bytes, while the parsed `Field(0)` section below it reflects the patched `Usage(120)` / `Flags( Variable Absolute )` descriptor.)*
    Full NKRO should now work in 2.4G wireless mode.
 
-## Firmware Improvements & Bug Fixes
+## Improvements Over Stock Firmware
 
-Summary of changes made on top of the stock Weikav / LEKU NUT65 firmware:
+* **Instant USB switching:** Fixed the 5–20 s delays when switching to USB (`Fn + T`) or waking from sleep; pressing `Fn + T` again in USB mode cleanly reconnects if needed.
+* **No dropped keypresses on mode switch:** Fixed a stock sleep-timer bug that dropped keypresses after switching between USB and wireless.
+* **Independent Front Light Bar:** Replaced the music-reactive bar with a plain VIA-configurable RGB zone (independent effects, color, speed, and brightness). Turning key backlight off keeps the light bar and status LEDs working.
+* **Travel Lock:** Backpack deep sleep (`Fn + Right Shift + Insert`) without touching the physical switch under `Tab`, ignoring key mashing and USB unplugs.
+* **Working Low-Latency Mode:** Actually toggles between 1 ms and 8 ms debounce (stock firmware ignored the setting).
+* **Working Sleep Timeout & battery fixes:** VIA sleep timeouts of 10 / 20 / 30 min and Never now work (stock was capped at 5 min), low-battery sleep and USB suspend power draw are fixed, and `Fn + Space` rounds battery bars properly (`91–100%` lights all 10 keys).
+* **Wireless & 2.4G NKRO fixes:** Fixed wireless NKRO and UART stability bugs, plus an optional Linux `hid-bpf` fixup for 2.4G NKRO.
+* **General cleanup:** Eliminated indicator LED flicker, reduced EEPROM wear on VIA sliders, and stripped dead hardware/Mac/recording code.
 
-### USB Enumeration & Reconnection
-* **Fixed 5–20 s USB enumeration stalls (`Fn + T` / wake from sleep):**
-  * Raised `WB32_USB_USB1_IRQ_PRIORITY` from `13` (lowest on the chip, below UART3, WS2812 SPI, and QSPI flash) to `6` in `mcuconf.h`.
-  * Added `wb32_usb_ep0_kick()` in `nut65.c` to work around a race in the WB32 ChibiOS USB LLD (`hal_usb_lld.c` `usb_serve_ep0_handler()`), where a `SETUP` packet arriving right as an EP0 IN stage finishes could be left stranded in `OUTPKTRDY` until the host's 5 s control-transfer timeout expired.
-  * Deferred EEPROM mode-change writes (`eeconfig_confinfo_mark_dirty()`) so switching to USB no longer triggers a synchronous SPI flash write / sector erase during host enumeration.
-* **Clean USB reconnect & indicator handling:** Added `usb_transport_reconnect()` (proper D+ pull-up disconnect → bus disconnect → stop → delay → restart → pull-up enable), allowed `Fn + T` while already in USB mode to force a clean reconnect if not enumerated, stopped `T`-key flashing immediately once `USB_ACTIVE`, and avoided restarting connection blinks on already-active USB wakeups.
-
-### Front Light Bar & RGB Matrix
-* **Replaced legacy music-reactive light bar with an independent VIA RGB zone (`lightbar.c`/`.h`):** Removed the music controller mode, held the hardware LED mux (`B6`) low, and exposed all 80 front bar LEDs (indices `71`–`150`) to QMK/VIA with independent effect, speed, HSV color, and brightness (`1/255` minimum floor, `128/255` max cap, `R+G+B <= 255` current cap).
-* **Fixed `RGB_TOG` / VIA Backlight Off:** Turning key backlight off (`RGB_TOG` or VIA Backlight Effect = `All Off`) now toggles `LED_FLAG_NONE` instead of disabling `rgb_matrix_task`, keeping the independent Front Light Bar and status indicators active.
-* **Eliminated indicator flicker & EEPROM wear:** Rendered solid charging/battery LEDs directly (no 50 Hz flicker), debounced VIA slider/color EEPROM writes by 1.5 s, and removed unused `rgb_record` bloat.
-
-### Travel Lock & Low-Power Sleep
-* **Fixed dropped keypresses & spurious sleep after mode switching (`wls.c`, `nut65.c`):** Stock `hs_rgb_blink_hook()` kept running in USB mode against stale wireless state and checked `elapsed >= timeout` even when Sleep Timeout was `Never` (`timeout == 0`), repeatedly firing `lpwr_set_timeout_manual(true)` and dropping keypresses after switching between USB and wireless. Added `DEVS_USB` early return, `timeout > 0` guard, and the missing `suspend_wakeup_init()` on `KC_USB`.
-* **Fixed VIA Wireless Sleep Timeout capped at 5 minutes (`lowpower.h`, `nut65.c`, `wls.c`):** Wired `lpwr_set_timeout_value()` to the configured VIA Sleep Timeout so `10 / 20 / 30 min` and `Never` are actually honored instead of being overridden by `lowpower.c`'s hardcoded 5-minute `LPWR_TIMEOUT`.
-* **Added Travel Lock (`TRV_LCK`, `Fn + Right Shift + Insert` on `default`):** Puts LEDs, USB, wireless radio, and MCU into WB32 STOP LP4 deep sleep with only `Insert` and USB VBUS armed for wake (`Caps Lock + Right Shift + Insert` with anti-mash combo verification, or USB plug-in with 50 ms debounce so unplugging USB does not wake the keyboard). Rejects invalid wakes straight back into STOP with all key input suppressed until cleanly awake and released.
-* **Fixed low-battery sleep, USB suspend power, and battery meter (`nut65.c`, `wls.c`):** Hardened 0%-battery `lower_sleep` (disabled row/UART/A12 EXTI, removed dead `wait_ms(200)` / unpumped UART send before `__WFI()`, added 50 ms USB-insert debounce), cut `HS_LED_BOOSTING_PIN` (`A9`) in `suspend_power_down_kb()`, polled battery immediately at boot, and changed `Fn + Space` battery indicator from floor to ceiling rounding (`91–100%` lights all 10 keys).
-* **Fixed WB32 STOP mode & EXTI bugs:**
-  * Fixed bitshift typo `NVIC->ICPR[i] = (0x01UL < j)` → `<<` in `lpwr_wb32.c` that failed to clear pending NVIC interrupts before `__WFI()`.
-  * Fixed an interrupt-masking race in `lowpower.c` / `lpwr_wb32.c`: `lpwr_exti_init()` ran under `chSysLock()`, but `palEnableLineEvent()` unlocked interrupts before `irqInit()`, allowing a pending EXTI to fire `palcallback()` and call `irqDeinit()` before `__WFI()`. Switched to `chSysDisable()` + `palEnableLineEventI()` / `palDisableLineEventI()`.
-  * Removed `nvicEnableVector(USBP_WKUP_IRQn, 6)` in `wls.c` (unhandled vector pointing to `_unhandled_exception`).
-
-### Wireless Stack & NKRO
-* **Fixed 2.4G / Bluetooth NKRO bugs (`wireless_send_nkro()`):** Fixed out-of-bounds reads/writes on the 6KRO/NKRO buffers, duplicate key slots across 6KRO and NKRO reports, and a bounded 50 ms wait on `smsg_is_busy()` instead of an unbounded spin.
-* **Fixed UART message queue bugs (`module.c`):** Fixed `smsg_retry = 0` reset bug that prevented failed wireless module packets from ever timing out and popping, and added bounds checks in `md_receive_msg_task()` to prevent corrupted raw packet lengths from overflowing `md_rev_payload`.
-* **Added Linux `hid-bpf` fixup (`hid-bpf/0010-Weikav__NUT65-2g4-nkro.bpf.c`):** Patches the 2.4G dongle's buggy NKRO HID descriptor (`Input (Array)` → `Input (Variable)`) so keys 7+ work over 2.4G on Linux.
-
-### Hardware & Keymap Cleanup
-* **Fixed `DEB_TOG` / Low-Latency Mode:** Corrected inverted boot-vs-toggle polarity in `nut65.c` and fixed `quantum/debounce/sym_defer_g.c` checking hardcoded `DEBOUNCE` instead of `hs_deb` (which made low-latency mode a no-op).
-* **Removed dead / phantom hardware definitions:** Dropped unused rotary encoder definitions on `B6`/`B7` (conflicted with light bar mux pins), removed the dummy 6th `NO_PIN` matrix row (`6×15` → `5×15`), and stripped unused Mac-specific layers/keycodes (`_MBL`, `_MFL`, `SYS_CUT`).
-* **Cleaned up keymaps & VIA definition:** Kept `keymaps/default` aligned with standard 65% stock legends (with light bar & Travel Lock shortcuts), added an alternate `david-mode` keymap, and updated `NUT65.json` to match.
+For under-the-hood details (IRQ priorities, USB LLD workarounds, STOP/EXTI fixes, and exact file/function changes), see [`TECHNICAL.md`](TECHNICAL.md).

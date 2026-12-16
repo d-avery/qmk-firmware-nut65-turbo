@@ -10,14 +10,16 @@ Every other keyboard has been stripped out (leaving only QMK core, [`keyboards/l
 
 ## What's Improved Over Stock Firmware
 
-* **Fixed 5–20 s USB enumeration stalls:** Raised `WB32_USB_USB1_IRQ_PRIORITY`, worked around the WB32 ChibiOS USB LLD EP0 `IN_TX` → `OUTPKTRDY` race, deferred EEPROM writes on mode switch, and added clean USB reconnect handling (`Fn + T`).
-* **Independent VIA-configurable Front Light Bar:** Replaced the legacy music-reactive controller mode with a plain QMK/VIA RGB zone (`lightbar.c`) with independent effect, speed, color, and brightness (and working `RGB_TOG` / VIA Backlight Off without killing the light bar).
-* **Travel Lock (backpack deep sleep):** `TRV_LCK` (`Fn + Right Shift + Insert` on `default`) enters WB32 STOP LP4 deep sleep with LEDs and wireless radio powered down, only `Insert` + USB VBUS armed for wake (`Caps Lock + Right Shift + Insert` or USB-C plug-in), anti-mash combo verification, and 50 ms USB-insert debounce (unplugging USB does not wake it).
-* **Working Low-Latency Mode (1 ms vs 8 ms):** Fixed both the inverted boot/toggle polarity in `nut65.c` and the stock bug in `quantum/debounce/sym_defer_g.c` that ignored `hs_deb`.
-* **Wireless & 2.4G NKRO fixes:** Fixed `wireless_send_nkro()` buffer/slot bugs, UART retry hangs in `module.c`, STOP-mode EXTI/NVIC bugs in `lpwr_wb32.c`, and included a Linux `hid-bpf` fixup ([`keyboards/leku/nut65/hid-bpf/`](keyboards/leku/nut65/hid-bpf/)) for the 2.4G dongle's broken NKRO descriptor.
-* **Cleanups:** Removed unused Mac layers/keycodes, phantom rotary encoder definitions, fake 6th matrix row, `rgb_record` bloat, and indicator LED flicker.
+* **Instant USB switching:** Fixed the 5–20 s connection stalls when switching to USB (`Fn + T`) or waking from sleep.
+* **No more dropped keypresses:** Fixed a stock bug that triggered random sleep/dropped keys after switching between USB and wireless.
+* **Independent Front Light Bar in VIA:** Replaced the music-reactive mode with a standard configurable RGB zone (independent effects, color, speed, and brightness). Turning key backlight off no longer kills the light bar or status LEDs.
+* **Travel Lock (backpack deep sleep):** Lock the keyboard (`Fn + Right Shift + Insert`) without flipping the switch under `Tab`. Ignores accidental key mashing and wakes only on `Caps Lock + Right Shift + Insert` or plugging in USB-C.
+* **Working Low-Latency Mode:** Actually switches between 1 ms and 8 ms debounce instead of being a no-op.
+* **Working Sleep Timeout & better battery handling:** VIA Sleep Timeout options above 5 minutes (10 / 20 / 30 min and Never) now work, low-battery shutdown is fixed, and `Fn + Space` rounds battery bars cleanly (`91–100%` = all 10 keys).
+* **Wireless & 2.4G NKRO fixes:** Fixed wireless NKRO bugs and included a Linux `hid-bpf` fixup so 2.4G NKRO works on Linux too.
+* **General cleanup:** Removed indicator LED flicker, phantom hardware definitions, unused Mac layers, and `rgb_record` bloat.
 
-See [`keyboards/leku/nut65/readme.md`](keyboards/leku/nut65/readme.md) for full documentation, keymap shortcuts, VIA instructions, Travel Lock usage, `hid-bpf` installation, and the complete changelog.
+See [`keyboards/leku/nut65/readme.md`](keyboards/leku/nut65/readme.md) for usage, keymap shortcuts, VIA setup, and `hid-bpf` installation — or [`keyboards/leku/nut65/TECHNICAL.md`](keyboards/leku/nut65/TECHNICAL.md) for the full technical breakdown.
 
 ## Quick Start
 
