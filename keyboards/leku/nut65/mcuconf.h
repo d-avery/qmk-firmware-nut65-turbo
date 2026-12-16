@@ -17,6 +17,11 @@
 #undef WB32_SPI_USE_QSPI
 #define WB32_SPI_USE_QSPI TRUE
 
+// USB must preempt UART, WS2812 SPI, and QSPI flash so back-to-back EP0 SETUP
+// packets during enumeration are not delayed past the WB32 LLD IN->SETUP race.
+#undef WB32_USB_USB1_IRQ_PRIORITY
+#define WB32_USB_USB1_IRQ_PRIORITY 6
+
 // The interrupt priority of the WS2812 driver must be higher than that of other SPI devices.
 #undef WB32_SPI_SPIM2_IRQ_PRIORITY
 #define WB32_SPI_SPIM2_IRQ_PRIORITY 9

@@ -832,7 +832,8 @@ void wireless_devs_change_kb(uint8_t old_devs, uint8_t new_devs, bool reset) {
         if (confinfo.devs >= DEVS_BT1 && confinfo.devs <= DEVS_BT3) {
             confinfo.last_btdevs = confinfo.devs;
         }
-        eeconfig_confinfo_update();
+        /* Defer SPI flash write so switching to USB never stalls enumeration. */
+        eeconfig_confinfo_mark_dirty();
     }
 
     switch (new_devs) {
@@ -941,10 +942,35 @@ bool hs_reset_settings_user(void) {
     return true;
 }
 
+static void wb32_usb_ep0_kick(void) {
+    /* Work around a WB32 ChibiOS USB LLD race in hal_usb_lld.c (usb_serve_ep0_handler):
+     * if the next SETUP packet arrives while ep0state is still USB_EP0_IN_TX, the ISR
+     * clears INTRIN, completes the IN stage (returning ep0state to USB_EP0_STP_WAITING),
+     * and returns without servicing OUTPKTRDY — stranding the SETUP packet until the
+     * host hits its 5s control-transfer timeout (5-15s USB enumeration stalls). */
+    if (USBD1.state != USB_READY && USBD1.state != USB_SELECTED && USBD1.state != USB_ACTIVE) {
+        return;
+    }
+
+    nvicDisableVector(WB32_USB1_NUMBER);
+    if ((USBD1.state == USB_READY || USBD1.state == USB_SELECTED || USBD1.state == USB_ACTIVE) &&
+        USBD1.ep0state == USB_EP0_STP_WAITING) {
+        uint8_t saved_index = WB32_USB->INDEX;
+        WB32_USB->INDEX     = 0;
+        if (WB32_USB->CSR0 & USB_CSR0_OUTPKTRDY) {
+            _usb_isr_invoke_setup_cb(&USBD1, 0);
+        }
+        WB32_USB->INDEX = saved_index;
+    }
+    nvicEnableVector(WB32_USB1_NUMBER, WB32_USB_USB1_IRQ_PRIORITY);
+}
+
 void housekeeping_task_user(void) {
     uint8_t         hs_now_mode;
     static uint8_t  last_charge_mode = 0xFF;
     static uint32_t bat_poll_timer   = 0;
+
+    wb32_usb_ep0_kick();
 
     charging_state = readPin(HS_BAT_CABLE_PIN);
     bat_full_flag  = readPin(BAT_FULL_PIN);
@@ -986,6 +1012,9 @@ void housekeeping_task_user(void) {
         if (!combo_held) {
             travel_lock_pending = false;
             clear_keyboard();
+            if (confinfo_dirty) {
+                eeconfig_confinfo_update();
+            }
             if (USB_DRIVER.state != USB_STOP) {
                 usb_power_disconnect();
                 usbDisconnectBus(&USBD1);
