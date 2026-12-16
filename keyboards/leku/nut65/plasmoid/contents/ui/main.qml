@@ -23,11 +23,13 @@ PlasmoidItem {
 
     property int blBrightness: 255
     property int blEffect: 1
+    property int blSpeed: 128
     property int blHue: 0
     property int blSat: 255
 
     property int lbBrightness: 96
     property int lbEffect: 4
+    property int lbSpeed: 128
     property int lbHue: 0
     property int lbSat: 255
 
@@ -110,7 +112,9 @@ PlasmoidItem {
     ]
 
     readonly property bool blColorEnabled: blEffect !== 0 && blEffect !== 24 && blEffect !== 28 && blEffect !== 29 && blEffect !== 32
+    readonly property bool blSpeedEnabled: blEffect !== 0 && blEffect !== 1
     readonly property bool lbColorEnabled: lbEffect >= 1 && lbEffect <= 6
+    readonly property bool lbSpeedEnabled: lbEffect >= 2 && lbEffect <= 6
 
     function qmkHsToColor(h, s) {
         return Qt.hsva(Math.max(0, Math.min(255, h)) / 255.0,
@@ -222,10 +226,12 @@ PlasmoidItem {
                     // QMK VIA uses scale8(255, 160) = 159 -> GET returns 253 as its 100% max
                     root.blBrightness = res.backlight.brightness >= 253 ? 255 : res.backlight.brightness;
                     root.blEffect = res.backlight.effect;
+                    root.blSpeed = res.backlight.speed;
                     root.blHue = res.backlight.hue;
                     root.blSat = res.backlight.sat;
                     root.lbBrightness = res.lightbar.brightness;
                     root.lbEffect = res.lightbar.effect;
+                    root.lbSpeed = res.lightbar.speed;
                     root.lbHue = res.lightbar.hue;
                     root.lbSat = res.lightbar.sat;
                     // Firmware value 7 is "Default (5 Minutes)", map to 3 ("5 Minutes")
@@ -470,6 +476,55 @@ PlasmoidItem {
                                 }
                             }
                         }
+
+                        RowLayout {
+                            Layout.fillWidth: true
+                            spacing: Kirigami.Units.smallSpacing
+                            enabled: root.blSpeedEnabled
+                            opacity: enabled ? 1.0 : 0.45
+
+                            PlasmaComponents3.Label {
+                                text: i18n("Speed")
+                                font: Kirigami.Theme.smallFont
+                                opacity: 0.75
+                            }
+
+                            PlasmaComponents3.Slider {
+                                id: blSpeedSlider
+                                Layout.fillWidth: true
+                                from: 0
+                                to: 255
+                                stepSize: 1
+
+                                Binding {
+                                    target: blSpeedSlider
+                                    property: "value"
+                                    value: root.blSpeed
+                                    when: !blSpeedSlider.pressed
+                                }
+
+                                onMoved: {
+                                    const v = Math.round(value);
+                                    root.blSpeed = v;
+                                    root.enqueueSet("bl_speed", [v], false);
+                                }
+                                onPressedChanged: {
+                                    if (!pressed) {
+                                        const v = Math.round(value);
+                                        root.blSpeed = v;
+                                        root.enqueueSet("bl_speed", [v], true);
+                                    }
+                                }
+                            }
+
+                            PlasmaComponents3.Label {
+                                text: root.pct(blSpeedSlider.value)
+                                font: Kirigami.Theme.smallFont
+                                opacity: 0.75
+                                Layout.minimumWidth: Kirigami.Units.gridUnit * 2.2
+                                horizontalAlignment: Text.AlignRight
+                            }
+                        }
                     }
 
                     Kirigami.Separator {
@@ -570,6 +625,55 @@ PlasmoidItem {
                                     lbColorDialog.selectedColor = swatchColor;
                                     lbColorDialog.open();
                                 }
+                            }
+                        }
+
+                        RowLayout {
+                            Layout.fillWidth: true
+                            spacing: Kirigami.Units.smallSpacing
+                            enabled: root.lbSpeedEnabled
+                            opacity: enabled ? 1.0 : 0.45
+
+                            PlasmaComponents3.Label {
+                                text: i18n("Speed")
+                                font: Kirigami.Theme.smallFont
+                                opacity: 0.75
+                            }
+
+                            PlasmaComponents3.Slider {
+                                id: lbSpeedSlider
+                                Layout.fillWidth: true
+                                from: 0
+                                to: 255
+                                stepSize: 1
+
+                                Binding {
+                                    target: lbSpeedSlider
+                                    property: "value"
+                                    value: root.lbSpeed
+                                    when: !lbSpeedSlider.pressed
+                                }
+
+                                onMoved: {
+                                    const v = Math.round(value);
+                                    root.lbSpeed = v;
+                                    root.enqueueSet("lb_speed", [v], false);
+                                }
+                                onPressedChanged: {
+                                    if (!pressed) {
+                                        const v = Math.round(value);
+                                        root.lbSpeed = v;
+                                        root.enqueueSet("lb_speed", [v], true);
+                                    }
+                                }
+                            }
+
+                            PlasmaComponents3.Label {
+                                text: root.pct(lbSpeedSlider.value)
+                                font: Kirigami.Theme.smallFont
+                                opacity: 0.75
+                                Layout.minimumWidth: Kirigami.Units.gridUnit * 2.2
+                                horizontalAlignment: Text.AlignRight
                             }
                         }
                     }

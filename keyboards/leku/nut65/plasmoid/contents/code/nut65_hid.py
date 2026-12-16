@@ -27,11 +27,13 @@ CH_RGB_MATRIX = 3
 
 VAL_BL_BRIGHTNESS = 1
 VAL_BL_EFFECT = 2
+VAL_BL_SPEED = 3
 VAL_BL_COLOR = 4
 
 VAL_SLEEP_TIMEOUT = 1
 VAL_LB_BRIGHTNESS = 2
 VAL_LB_EFFECT = 3
+VAL_LB_SPEED = 4
 VAL_LB_COLOR = 5
 VAL_LOW_LATENCY = 6
 
@@ -175,14 +177,16 @@ def cmd_get():
     try:
         bl_bri = custom_get(fd, CH_RGB_MATRIX, VAL_BL_BRIGHTNESS)
         bl_eff = custom_get(fd, CH_RGB_MATRIX, VAL_BL_EFFECT)
+        bl_spd = custom_get(fd, CH_RGB_MATRIX, VAL_BL_SPEED)
         bl_col = custom_get(fd, CH_RGB_MATRIX, VAL_BL_COLOR)
         lb_bri = custom_get(fd, CH_CUSTOM, VAL_LB_BRIGHTNESS)
         lb_eff = custom_get(fd, CH_CUSTOM, VAL_LB_EFFECT)
+        lb_spd = custom_get(fd, CH_CUSTOM, VAL_LB_SPEED)
         lb_col = custom_get(fd, CH_CUSTOM, VAL_LB_COLOR)
         sleep_to = custom_get(fd, CH_CUSTOM, VAL_SLEEP_TIMEOUT)
         low_lat = custom_get(fd, CH_CUSTOM, VAL_LOW_LATENCY)
 
-        if any(x is None for x in (bl_bri, bl_eff, bl_col, lb_bri, lb_eff, lb_col, sleep_to, low_lat)):
+        if any(x is None for x in (bl_bri, bl_eff, bl_spd, bl_col, lb_bri, lb_eff, lb_spd, lb_col, sleep_to, low_lat)):
             return {"connected": False, "error": "timeout"}
 
         return {
@@ -191,12 +195,14 @@ def cmd_get():
             "backlight": {
                 "brightness": bl_bri[0],
                 "effect": bl_eff[0],
+                "speed": bl_spd[0],
                 "hue": bl_col[0],
                 "sat": bl_col[1],
             },
             "lightbar": {
                 "brightness": lb_bri[0],
                 "effect": lb_eff[0],
+                "speed": lb_spd[0],
                 "hue": lb_col[0],
                 "sat": lb_col[1],
             },
@@ -236,6 +242,8 @@ def cmd_set(args):
             ok = custom_set(fd, CH_RGB_MATRIX, VAL_BL_BRIGHTNESS, [clamp(vals[0], 0, 255)], save=save)
         elif key == "bl_effect":
             ok = custom_set(fd, CH_RGB_MATRIX, VAL_BL_EFFECT, [clamp(vals[0], 0, 44)], save=save)
+        elif key == "bl_speed":
+            ok = custom_set(fd, CH_RGB_MATRIX, VAL_BL_SPEED, [clamp(vals[0], 0, 255)], save=save)
         elif key == "bl_color":
             if len(vals) < 2:
                 return {"ok": False, "error": "usage"}
@@ -250,6 +258,8 @@ def cmd_set(args):
             ok = custom_set(fd, CH_CUSTOM, VAL_LB_BRIGHTNESS, [clamp(vals[0], 0, 255)], save=save)
         elif key == "lb_effect":
             ok = custom_set(fd, CH_CUSTOM, VAL_LB_EFFECT, [clamp(vals[0], 0, 7)], save=save)
+        elif key == "lb_speed":
+            ok = custom_set(fd, CH_CUSTOM, VAL_LB_SPEED, [clamp(vals[0], 0, 255)], save=save)
         elif key == "lb_color":
             if len(vals) < 2:
                 return {"ok": False, "error": "usage"}
