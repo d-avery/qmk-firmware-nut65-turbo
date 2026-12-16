@@ -54,6 +54,7 @@ bool            test_white_light_flag = false;
 uint8_t         test_color_cnt        = 0;
 bool            lower_sleep               = false;
 bool            travel_lock               = false;
+bool            travel_lock_wait_release  = false;
 uint32_t        travel_lock_wake_time     = 0;
 static bool     travel_lock_pending       = false;
 static uint32_t travel_lock_pending_timer = 0;
@@ -115,6 +116,7 @@ void bat_indicators_hook(uint8_t index) {
                 clear_keyboard();
                 if (timer_elapsed32(battery_process_time) > 26000) {
                     clear_keyboard();
+                    layer_clear();
                     battery_process_time = 0;
                     lower_sleep          = true;
                     md_send_devctrl(MD_SND_CMD_DEVCTRL_USB);
@@ -178,6 +180,7 @@ uint8_t hs_get_sleep_timeout(void) {
 
 void hs_set_sleep_timeout(uint8_t sleep_timeout) {
     confinfo.sleep_timeout = sleep_timeout;
+    lpwr_set_timeout_value(hs_sleep_timeout_to_ms(confinfo.sleep_timeout));
 }
 
 bool hs_get_low_latency(void) {
@@ -223,6 +226,7 @@ void eeconfig_confinfo_default(void) {
     };
     lightbar_init(&lb);
     hs_deb = DEBOUNCE;
+    lpwr_set_timeout_value(hs_sleep_timeout_to_ms(confinfo.sleep_timeout));
 
     eeconfig_confinfo_update();
 
@@ -252,6 +256,7 @@ void eeconfig_confinfo_init(void) {
     };
     lightbar_init(&lb);
     hs_deb = confinfo.low_latency ? 1 : DEBOUNCE;
+    lpwr_set_timeout_value(hs_sleep_timeout_to_ms(confinfo.sleep_timeout));
 }
 
 void keyboard_post_init_kb(void) {
@@ -337,6 +342,10 @@ void suspend_power_down_kb(void) {
     gpio_write_pin_low(LED_POWER_EN_PIN);
 #    endif
 
+#    ifdef HS_LED_BOOSTING_PIN
+    gpio_write_pin_low(HS_LED_BOOSTING_PIN);
+#    endif
+
     suspend_power_down_user();
 }
 
@@ -374,6 +383,7 @@ void wireless_post_task(void) {
         } else {
             md_send_devctrl(MD_SND_CMD_DEVCTRL_USB);
         }
+        md_inquire_bat();
         post_init_timer = 0x00;
     }
 
@@ -591,6 +601,14 @@ static bool hs_process_f_layer(uint16_t keycode, keyrecord_t *record) {
         case KC_F12:  handle_key_with_layer(KC_F12, KC_VOLU, record); return false;
     }
     return true;
+}
+
+bool pre_process_record_kb(uint16_t keycode, keyrecord_t *record) {
+    if (travel_lock || travel_lock_wait_release || lower_sleep ||
+        lpwr_get_state() == LPWR_PRESLEEP || lpwr_get_state() == LPWR_STOP) {
+        return false;
+    }
+    return pre_process_record_user(keycode, record);
 }
 
 bool process_record_kb(uint16_t keycode, keyrecord_t *record) {
@@ -999,6 +1017,18 @@ void housekeeping_task_user(void) {
         }
     }
 
+    /* Release Travel Lock input suppression once the wake combo is released post-wake. */
+    if (travel_lock_wait_release && lpwr_get_state() == LPWR_NORMAL) {
+        bool combo_held = matrix_is_on(TRAVEL_LOCK_WAKE_ROW, TRAVEL_LOCK_WAKE_COL) ||
+                          matrix_is_on(TRAVEL_LOCK_CAPS_ROW, TRAVEL_LOCK_CAPS_COL) ||
+                          matrix_is_on(TRAVEL_LOCK_RSHIFT_ROW, TRAVEL_LOCK_RSHIFT_COL);
+        if (!combo_held || (travel_lock_wake_time && timer_elapsed32(travel_lock_wake_time) >= 1500)) {
+            travel_lock_wait_release = false;
+            clear_keyboard();
+            layer_clear();
+        }
+    }
+
     /* Expire post-wake Travel Lock cooldown cleanly. */
     if (travel_lock_wake_time && timer_elapsed32(travel_lock_wake_time) >= 1500) {
         travel_lock_wake_time = 0;
@@ -1012,6 +1042,7 @@ void housekeeping_task_user(void) {
         if (!combo_held) {
             travel_lock_pending = false;
             clear_keyboard();
+            layer_clear();
             if (confinfo_dirty) {
                 eeconfig_confinfo_update();
             }
@@ -1050,13 +1081,18 @@ static void bat_query_render(void) {
 
     rgb_matrix_set_color_all(0x00, 0x00, 0x00);
 
-    for (uint8_t i = 0; i < 10; i++) {
-        if ((i < (bat / 10)) || (i == 0)) {
-            if (bat >= 30) {
-                rgb_matrix_set_color(bat_led_map[i], 0x00, RGB_MATRIX_BAT_VAL, 0x00);
-            } else {
-                rgb_matrix_set_color(bat_led_map[i], RGB_MATRIX_BAT_VAL, 0x00, 0x00);
-            }
+    uint8_t lit = (bat + 9) / 10;
+    if (lit < 1) {
+        lit = 1;
+    } else if (lit > 10) {
+        lit = 10;
+    }
+
+    for (uint8_t i = 0; i < lit; i++) {
+        if (bat >= 30) {
+            rgb_matrix_set_color(bat_led_map[i], 0x00, RGB_MATRIX_BAT_VAL, 0x00);
+        } else {
+            rgb_matrix_set_color(bat_led_map[i], RGB_MATRIX_BAT_VAL, 0x00, 0x00);
         }
     }
 }

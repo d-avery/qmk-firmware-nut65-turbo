@@ -59,12 +59,14 @@ enum via_custom_defined_id {
     id_indicator_leds        = 0x07,
 };
 
-extern bool    lower_sleep;
-extern bool    travel_lock;
+extern bool     lower_sleep;
+extern bool     travel_lock;
+extern bool     travel_lock_wait_release;
 extern uint32_t travel_lock_wake_time;
-extern uint8_t hs_get_sleep_timeout(void);
-extern void    hs_set_sleep_timeout(uint8_t time);
-extern bool    hs_get_low_latency(void);
+extern uint8_t  hs_get_sleep_timeout(void);
+extern void     hs_set_sleep_timeout(uint8_t time);
+extern uint32_t hs_sleep_timeout_to_ms(uint8_t setting);
+extern bool     hs_get_low_latency(void);
 extern void    hs_set_low_latency(bool enable);
 extern bool    hs_get_indicator_leds(void);
 extern void    hs_set_indicator_leds(bool enable);

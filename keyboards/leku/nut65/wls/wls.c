@@ -88,45 +88,40 @@ uint32_t hs_rgb_blink_get_timer(void) {
 
 extern bool state;
 
+uint32_t hs_sleep_timeout_to_ms(uint8_t setting) {
+    switch (setting) {
+        case hs_sleep_timeout_none:
+            return 0;
+        case hs_sleep_timeout_1min:
+            return 1 * 60000;
+        case hs_sleep_timeout_3min:
+            return 3 * 60000;
+        case hs_sleep_timeout_5min:
+            return 5 * 60000;
+        case hs_sleep_timeout_10min:
+            return 10 * 60000;
+        case hs_sleep_timeout_20min:
+            return 20 * 60000;
+        case hs_sleep_timeout_30min:
+            return 30 * 60000;
+        case hs_sleep_timeout_vendor:
+        default:
+            return HS_SLEEP_TIMEOUT;
+    }
+}
+
 bool hs_rgb_blink_hook(void) {
     if (wireless_get_current_devs() == DEVS_USB) {
         return false;
     }
 
     static uint8_t last_status;
-    uint32_t       timeout    = 0;
+    uint32_t       timeout    = hs_sleep_timeout_to_ms(hs_get_sleep_timeout());
     static bool    hs_connect = false;
 
     if (last_status != *md_getp_state()) {
         last_status = *md_getp_state();
         hs_rgb_blink_set_timer(0x00);
-    }
-
-    switch (hs_get_sleep_timeout()) {
-        case hs_sleep_timeout_none:
-            timeout = 0;
-            break;
-        case hs_sleep_timeout_1min:
-            timeout = 1 * 60000;
-            break;
-        case hs_sleep_timeout_3min:
-            timeout = 3 * 60000;
-            break;
-        case hs_sleep_timeout_5min:
-            timeout = 5 * 60000;
-            break;
-        case hs_sleep_timeout_10min:
-            timeout = 10 * 60000;
-            break;
-        case hs_sleep_timeout_20min:
-            timeout = 20 * 60000;
-            break;
-        case hs_sleep_timeout_30min:
-            timeout = 30 * 60000;
-            break;
-        case hs_sleep_timeout_vendor:
-            timeout = HS_SLEEP_TIMEOUT;
-            break;
     }
 
     switch (*md_getp_state()) {
@@ -199,12 +194,21 @@ void lpwr_exti_init_hook(void) {
 
     if (lower_sleep) {
 #if DIODE_DIRECTION == ROW2COL
+        /* Low-battery shutdown: disarm all keys and UART RX so only USB cable insertion can wake STOP. */
         for (uint8_t i = 0; i < ARRAY_SIZE(col_pins); i++) {
             if (col_pins[i] != NO_PIN) {
-                setPinOutput(col_pins[i]);
-                writePinHigh(col_pins[i]);
+                setPinInputHigh(col_pins[i]);
             }
         }
+        for (uint8_t i = 0; i < ARRAY_SIZE(row_pins); i++) {
+            if (row_pins[i] != NO_PIN) {
+                palDisableLineEventI(row_pins[i]);
+            }
+        }
+#    ifndef LPWR_UART_WAKEUP_DISABLE
+        palDisableLineEventI(UART_RX_PIN);
+#    endif
+        waitInputPinDelay();
 #endif
     } else if (travel_lock) {
 #if DIODE_DIRECTION == ROW2COL
@@ -233,7 +237,7 @@ void lpwr_exti_init_hook(void) {
     setPinInput(HS_BAT_CABLE_PIN);
     waitInputPinDelay();
     palEnableLineEventI(HS_BAT_CABLE_PIN, PAL_EVENT_MODE_RISING_EDGE);
-    if (!travel_lock) {
+    if (!travel_lock && !lower_sleep) {
         palEnableLineEventI(A12, PAL_EVENT_MODE_RISING_EDGE);
     }
 }
@@ -273,11 +277,7 @@ void lpwr_stop_hook_pre(void) {
     lightbar_mux_sleep();
 
     state = false;
-    if (lower_sleep) {
-        md_send_devctrl(MD_SND_CMD_DEVCTRL_USB);
-        wait_ms(200);
-        lpwr_set_sleep_wakeupcd(LPWR_WAKEUP_UART);
-    } else if (travel_lock) {
+    if (lower_sleep || travel_lock) {
         if (USB_DRIVER.state != USB_STOP) {
             usb_power_disconnect();
             usbDisconnectBus(&USBD1);
@@ -287,7 +287,7 @@ void lpwr_stop_hook_pre(void) {
     }
 }
 
-static bool travel_lock_check_usb_inserted(void) {
+static bool lpwr_check_usb_inserted(void) {
     /* Unplugging USB-C can generate a rising-edge contact bounce on HS_BAT_CABLE_PIN
      * as VBUS drops. Require the pin to stay steadily HIGH for 50ms before waking. */
     for (uint8_t i = 0; i < 5; i++) {
@@ -370,13 +370,21 @@ static bool travel_lock_check_wake_combo(void) {
     return false;
 }
 
+bool lpwr_should_reenter_stop_hook(void) {
+    return travel_lock || lower_sleep;
+}
+
 void lpwr_stop_hook_post(void) {
     if (lower_sleep) {
         switch (lpwr_get_sleep_wakeupcd()) {
             case LPWR_WAKEUP_USB:
             case LPWR_WAKEUP_CABLE:
-                lower_sleep = false;
-                lpwr_set_state(LPWR_WAKEUP);
+                if (lpwr_check_usb_inserted()) {
+                    lower_sleep = false;
+                    lpwr_set_state(LPWR_WAKEUP);
+                } else {
+                    lpwr_set_state(LPWR_STOP);
+                }
                 break;
             default:
                 lpwr_set_state(LPWR_STOP);
@@ -386,9 +394,10 @@ void lpwr_stop_hook_post(void) {
         switch (lpwr_get_sleep_wakeupcd()) {
             case LPWR_WAKEUP_USB:
             case LPWR_WAKEUP_CABLE:
-                if (travel_lock_check_usb_inserted()) {
-                    travel_lock           = false;
-                    travel_lock_wake_time = timer_read32();
+                if (lpwr_check_usb_inserted()) {
+                    travel_lock              = false;
+                    travel_lock_wait_release = false;
+                    travel_lock_wake_time    = timer_read32();
                     lpwr_set_state(LPWR_WAKEUP);
                 } else {
                     lpwr_set_state(LPWR_STOP);
@@ -396,8 +405,9 @@ void lpwr_stop_hook_post(void) {
                 break;
             case LPWR_WAKEUP_MATRIX:
                 if (travel_lock_check_wake_combo()) {
-                    travel_lock           = false;
-                    travel_lock_wake_time = timer_read32();
+                    travel_lock              = false;
+                    travel_lock_wait_release = true;
+                    travel_lock_wake_time    = timer_read32();
                     lpwr_set_state(LPWR_WAKEUP);
                 } else {
                     lpwr_set_state(LPWR_STOP);

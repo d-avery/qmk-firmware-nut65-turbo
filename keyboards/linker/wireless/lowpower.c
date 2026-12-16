@@ -246,24 +246,30 @@ void lpwr_stop_hook_pre(void) {}
 void lpwr_stop_hook_post(void) __attribute__((weak));
 void lpwr_stop_hook_post(void) {}
 
+bool lpwr_should_reenter_stop_hook(void) __attribute__((weak));
+bool lpwr_should_reenter_stop_hook(void) {
+    return false;
+}
+
 void lpwr_stop_cb(void) __attribute__((weak));
 void lpwr_stop_cb(void) {
+    do {
+        lpwr_set_sleep_wakeupcd(LPWR_WAKEUP_NONE);
 
-    lpwr_set_sleep_wakeupcd(LPWR_WAKEUP_NONE);
+        lpwr_stop_hook_pre();
+        lpwr_enter_stop();
 
-    lpwr_stop_hook_pre();
-    lpwr_enter_stop();
+        switch (lpwr_get_sleep_wakeupcd()) {
+            case LPWR_WAKEUP_UART: {
+                lpwr_set_state(LPWR_STOP);
+            } break;
+            default: {
+                lpwr_set_state(LPWR_WAKEUP);
+            } break;
+        }
 
-    switch (lpwr_get_sleep_wakeupcd()) {
-        case LPWR_WAKEUP_UART: {
-            lpwr_set_state(LPWR_STOP);
-        } break;
-        default: {
-            lpwr_set_state(LPWR_WAKEUP);
-        } break;
-    }
-
-    lpwr_stop_hook_post();
+        lpwr_stop_hook_post();
+    } while (lpwr_get_state() == LPWR_STOP && lpwr_should_reenter_stop_hook());
 }
 
 void lpwr_wakeup_hook(void) __attribute__((weak));
