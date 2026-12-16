@@ -219,7 +219,8 @@ PlasmoidItem {
                     root.connected = true;
                     root.errorKind = "";
                     root.transport = res.transport || "";
-                    root.blBrightness = res.backlight.brightness;
+                    // QMK VIA uses scale8(255, 160) = 159 -> GET returns 253 as its 100% max
+                    root.blBrightness = res.backlight.brightness >= 253 ? 255 : res.backlight.brightness;
                     root.blEffect = res.backlight.effect;
                     root.blHue = res.backlight.hue;
                     root.blSat = res.backlight.sat;
