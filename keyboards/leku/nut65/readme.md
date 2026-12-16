@@ -1,4 +1,4 @@
-# Weikav / LEKU NUT65
+																								# Weikav / LEKU NUT65
 
 Tri-mode (USB / 2.4G / 3× Bluetooth) 65% wireless mechanical keyboard based on the WB32FQ95 MCU, featuring per-key WS2812 RGB backlight (71 LEDs) and an independent 80-LED front RGB light bar.
 
@@ -118,16 +118,14 @@ Summary of changes made on top of the stock Weikav / LEKU NUT65 firmware:
 
 ### Front Light Bar & RGB Matrix
 * **Replaced legacy music-reactive light bar with an independent VIA RGB zone (`lightbar.c`/`.h`):** Removed the music controller mode, held the hardware LED mux (`B6`) low, and exposed all 80 front bar LEDs (indices `71`–`150`) to QMK/VIA with independent effect, speed, HSV color, and brightness (`1/255` minimum floor, `128/255` max cap, `R+G+B <= 255` current cap).
-* **Fixed effect directions & Sync mode:** Corrected reversed L→R / R→L wave and center-out directions, and decoupled light bar brightness from key backlight brightness when `Sync with Backlight` is selected.
 * **Fixed `RGB_TOG` / VIA Backlight Off:** Turning key backlight off (`RGB_TOG` or VIA Backlight Effect = `All Off`) now toggles `LED_FLAG_NONE` instead of disabling `rgb_matrix_task`, keeping the independent Front Light Bar and status indicators active.
 * **Eliminated indicator flicker & EEPROM wear:** Rendered solid charging/battery LEDs directly (no 50 Hz flicker), debounced VIA slider/color EEPROM writes by 1.5 s, and removed unused `rgb_record` bloat.
 
 ### Travel Lock & Low-Power Sleep
 * **Added Travel Lock (`TRV_LCK`, `Caps Lock + Right Shift + Insert`):** Puts LEDs, USB, wireless radio, and MCU into WB32 STOP LP4 deep sleep with only `Insert` and USB VBUS armed for wake, anti-mash combo verification, and 50 ms USB-insert debounce so unplugging USB does not wake the keyboard.
-* **Fixed WB32 STOP mode & EXTI races:**
+* **Fixed WB32 STOP mode & EXTI bugs:**
   * Fixed bitshift typo `NVIC->ICPR[i] = (0x01UL < j)` → `<<` in `lpwr_wb32.c` that failed to clear pending NVIC interrupts before `__WFI()`.
-  * Kept `lpwr_exti_init()` under `chSysDisable()` and switched to `palEnableLineEventI()` / `palDisableLineEventI()` so `palcallback()` cannot fire prematurely and call `irqDeinit()` before entering `__WFI()`.
-  * Queued `MD_SND_CMD_DEVCTRL_USB` before `LPWR_PRESLEEP` so `md_main_task()` actually transmits the module sleep command over UART before STOP mode.
+  * Fixed an interrupt-masking race in `lowpower.c` / `lpwr_wb32.c`: `lpwr_exti_init()` ran under `chSysLock()`, but `palEnableLineEvent()` unlocked interrupts before `irqInit()`, allowing a pending EXTI to fire `palcallback()` and call `irqDeinit()` before `__WFI()`. Switched to `chSysDisable()` + `palEnableLineEventI()` / `palDisableLineEventI()`.
 
 ### Wireless Stack & NKRO
 * **Fixed 2.4G / Bluetooth NKRO bugs (`wireless_send_nkro()`):** Fixed out-of-bounds reads/writes on the 6KRO/NKRO buffers, duplicate key slots across 6KRO and NKRO reports, and a bounded 50 ms wait on `smsg_is_busy()` instead of an unbounded spin.
