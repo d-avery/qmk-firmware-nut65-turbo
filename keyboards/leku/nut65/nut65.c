@@ -126,6 +126,7 @@ void bat_indicators_hook(uint8_t index) {
                     layer_clear();
                     battery_process_time = 0;
                     lower_sleep          = true;
+                    *md_getp_state()     = MD_STATE_DISCONNECTED;
                     md_send_devctrl(MD_SND_CMD_DEVCTRL_USB);
                     lpwr_set_timeout_manual(true);
                 }
@@ -358,8 +359,11 @@ void suspend_wakeup_init_kb(void) {
         lightbar_mux_init();
     }
 
-    /* Avoid restarting wireless/USB indicator blinking when USB is already active. */
-    if (!(wireless_get_current_devs() == DEVS_USB && USB_DRIVER.state == USB_ACTIVE)) {
+    /* Avoid re-initializing USB or an already-connected wireless link on wake. */
+    bool already_active =
+        (wireless_get_current_devs() == DEVS_USB && USB_DRIVER.state == USB_ACTIVE) ||
+        (wireless_get_current_devs() != DEVS_USB && *md_getp_state() == MD_STATE_CONNECTED);
+    if (!already_active) {
         wireless_devs_change(wireless_get_current_devs(), wireless_get_current_devs(), false);
     }
     suspend_wakeup_init_user();
@@ -1148,6 +1152,7 @@ void housekeeping_task_user(void) {
             }
             /* Queue wireless module sleep now so md_main_task() transmits it
              * during the presleep/stop delay window before entering STOP mode. */
+            *md_getp_state() = MD_STATE_DISCONNECTED;
             md_send_devctrl(MD_SND_CMD_DEVCTRL_USB);
             travel_lock = true;
             lpwr_set_timeout_manual(true);

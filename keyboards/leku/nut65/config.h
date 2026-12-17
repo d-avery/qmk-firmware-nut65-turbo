@@ -45,6 +45,7 @@
 
 #define HS_DEBOUNCE
 #define USB_POWER_DOWN_DELAY                7000
+#define LPWR_WAKEUP_DELAY                   0
 
 /* Status Indicator Lamp */
 #define RGB_MATRIX_BLINK_INDEX_ALL          0xFF

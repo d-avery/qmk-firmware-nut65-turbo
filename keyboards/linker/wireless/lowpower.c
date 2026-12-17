@@ -287,7 +287,10 @@ void lpwr_wakeup_cb(void) {
 #endif
     }
 
-    suspend_wakeup_init();
+    /* lpwr_presleep_cb() already cleared keyboard state before STOP; avoid calling
+     * suspend_wakeup_init() here because clear_mods()/clear_keys() wipes any modifier
+     * (e.g. Ctrl in Ctrl+C) held to wake the keyboard. */
+    suspend_wakeup_init_quantum();
     lpwr_wakeup_hook();
 
     lpwr_set_timeout_manual(false);
