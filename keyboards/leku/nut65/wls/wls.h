@@ -57,8 +57,11 @@ enum via_custom_defined_id {
     id_lightbar_color        = 0x05,
     id_low_latency           = 0x06,
     id_indicator_leds        = 0x07,
+    id_battery_status        = 0x08,
 };
 
+extern bool     charging_state;
+extern bool     bat_full_flag;
 extern bool     lower_sleep;
 extern bool     travel_lock;
 extern bool     travel_lock_wait_release;

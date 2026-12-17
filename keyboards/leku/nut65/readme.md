@@ -115,6 +115,7 @@ Full NKRO works out of the box in USB wired mode. In 2.4G wireless mode, the don
 
 [`plasmoid/`](plasmoid/) contains a self-contained KDE Plasma 6 system-tray widget (`org.kde.plasma.nut65`) that controls the NUT65 over USB or the 2.4G wireless dongle via VIA Raw HID (no extra Python dependencies required):
 
+* Live battery percentage & charging status (header + tray tooltip, USB and 2.4G)
 * Key Backlight & Front Light Bar brightness sliders, effect dropdowns, effect speed sliders, and native color pickers
 * Wireless Sleep Timeout dropdown and Low-Latency Mode (1 ms) toggle
 

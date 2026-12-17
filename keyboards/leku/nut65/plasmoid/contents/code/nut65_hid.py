@@ -36,6 +36,7 @@ VAL_LB_EFFECT = 3
 VAL_LB_SPEED = 4
 VAL_LB_COLOR = 5
 VAL_LOW_LATENCY = 6
+VAL_BATTERY_STATUS = 8
 
 
 def drain_fd(fd):
@@ -219,14 +220,24 @@ def cmd_get():
         lb_col = custom_get(fd, CH_CUSTOM, VAL_LB_COLOR)
         sleep_to = custom_get(fd, CH_CUSTOM, VAL_SLEEP_TIMEOUT)
         low_lat = custom_get(fd, CH_CUSTOM, VAL_LOW_LATENCY)
+        bat_stat = custom_get(fd, CH_CUSTOM, VAL_BATTERY_STATUS)
 
         if any(x is None for x in (bl_bri, bl_eff, bl_spd, bl_col, lb_bri, lb_eff, lb_spd, lb_col, sleep_to, low_lat)):
             return {"connected": False, "error": "timeout"}
+
+        battery = None
+        if bat_stat is not None and len(bat_stat) >= 3:
+            battery = {
+                "percent": min(100, bat_stat[0]),
+                "charging": bat_stat[1] != 0,
+                "full": bat_stat[2] != 0,
+            }
 
         return {
             "connected": True,
             "transport": transport,
             "hidBpfMissing": (transport == "2.4G") and check_2g4_hid_bpf_missing(),
+            "battery": battery,
             "backlight": {
                 "brightness": bl_bri[0],
                 "effect": bl_eff[0],

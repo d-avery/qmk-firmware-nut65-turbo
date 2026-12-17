@@ -23,6 +23,11 @@ PlasmoidItem {
     property bool hidBpfMissing: false
     property bool hidBpfWarningDismissed: false
 
+    property bool batterySupported: false
+    property int batteryPercent: 0
+    property bool batteryCharging: false
+    property bool batteryFull: false
+
     property int blBrightness: 255
     property int blEffect: 1
     property int blSpeed: 128
@@ -135,6 +140,46 @@ PlasmoidItem {
         return Math.round((val / 255.0) * 100) + "%";
     }
 
+    readonly property bool batteryDisconnected: batterySupported && batteryCharging && batteryFull && batteryPercent === 0
+
+    function batteryIconName() {
+        if (!batterySupported) {
+            return "";
+        }
+        if (batteryDisconnected) {
+            return "battery-missing";
+        }
+        const step = Math.min(100, Math.max(0, Math.round(batteryPercent / 10) * 10));
+        const padded = step < 10 ? "000" : (step < 100 ? "0" + step : "100");
+        return "battery-" + padded + (batteryCharging ? "-charging" : "");
+    }
+
+    function batteryShortText() {
+        if (!batterySupported) {
+            return "";
+        }
+        if (batteryDisconnected) {
+            return i18n("AC");
+        }
+        return batteryPercent + "%";
+    }
+
+    function batteryTooltipText() {
+        if (!batterySupported) {
+            return "";
+        }
+        if (batteryDisconnected) {
+            return i18n("Battery disconnected (USB power)");
+        }
+        if (batteryCharging && batteryFull) {
+            return i18n("Battery %1% (Fully charged)", batteryPercent);
+        }
+        if (batteryCharging) {
+            return i18n("Battery %1% (Charging)", batteryPercent);
+        }
+        return i18n("Battery %1%", batteryPercent);
+    }
+
     function shellQuote(str) {
         return "'" + str.replace(/'/g, "'\\''") + "'";
     }
@@ -186,7 +231,21 @@ PlasmoidItem {
         if (!connected) {
             return i18n("Disconnected");
         }
-        return i18n("%1 • Backlight %2 • Light Bar %3", transport, pct(blBrightness), pct(lbBrightness));
+        let parts = [transport];
+        if (batterySupported) {
+            if (batteryDisconnected) {
+                parts.push(i18n("USB Power"));
+            } else if (batteryCharging && batteryFull) {
+                parts.push(i18n("%1% (Full)", batteryPercent));
+            } else if (batteryCharging) {
+                parts.push(i18n("%1% (Charging)", batteryPercent));
+            } else {
+                parts.push(batteryPercent + "%");
+            }
+        }
+        parts.push(i18n("Backlight %1", pct(blBrightness)));
+        parts.push(i18n("Light Bar %1", pct(lbBrightness)));
+        return parts.join(" • ");
     }
 
     switchWidth: Kirigami.Units.gridUnit * 16
@@ -228,6 +287,14 @@ PlasmoidItem {
                     root.hidBpfMissing = !!res.hidBpfMissing;
                     if (!root.hidBpfMissing) {
                         root.hidBpfWarningDismissed = false;
+                    }
+                    if (res.battery) {
+                        root.batterySupported = true;
+                        root.batteryPercent = res.battery.percent;
+                        root.batteryCharging = !!res.battery.charging;
+                        root.batteryFull = !!res.battery.full;
+                    } else {
+                        root.batterySupported = false;
                     }
                     // QMK VIA uses scale8(255, 160) = 159 -> GET returns 253 as its 100% max
                     root.blBrightness = res.backlight.brightness >= 253 ? 255 : res.backlight.brightness;
@@ -339,6 +406,34 @@ PlasmoidItem {
                 Item {
                     visible: !(root.connected && root.transport.length > 0)
                     Layout.fillWidth: true
+                }
+
+                RowLayout {
+                    visible: root.connected && root.batterySupported
+                    spacing: Math.round(Kirigami.Units.smallSpacing / 2)
+
+                    Kirigami.Icon {
+                        source: root.batteryIconName()
+                        Layout.preferredWidth: Kirigami.Units.iconSizes.small
+                        Layout.preferredHeight: Kirigami.Units.iconSizes.small
+                    }
+
+                    PlasmaComponents3.Label {
+                        text: root.batteryShortText()
+                        font: Kirigami.Theme.smallFont
+                        color: (!root.batteryCharging && !root.batteryDisconnected && root.batteryPercent <= 15)
+                            ? Kirigami.Theme.negativeTextColor
+                            : Kirigami.Theme.textColor
+                        opacity: 0.85
+                    }
+
+                    HoverHandler {
+                        id: batteryHover
+                    }
+
+                    PlasmaComponents3.ToolTip.text: root.batteryTooltipText()
+                    PlasmaComponents3.ToolTip.visible: batteryHover.hovered
+                    PlasmaComponents3.ToolTip.delay: Kirigami.Units.toolTipDelay
                 }
 
                 PlasmaComponents3.ToolButton {

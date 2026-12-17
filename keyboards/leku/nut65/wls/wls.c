@@ -487,6 +487,12 @@ void via_custom_value_command_kb(uint8_t *data, uint8_t length) {
                 case id_indicator_leds:
                     value_data[0] = hs_get_indicator_leds() ? 1 : 0;
                     break;
+                case id_battery_status: {
+                    uint8_t bat   = *md_getp_bat();
+                    value_data[0] = (bat > 100) ? 100 : bat;
+                    value_data[1] = charging_state ? 1 : 0;
+                    value_data[2] = bat_full_flag ? 1 : 0;
+                } break;
                 default:
                     *command_id = id_unhandled;
                     break;

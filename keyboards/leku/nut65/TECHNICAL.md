@@ -44,7 +44,7 @@ Detailed under-the-hood breakdown of every firmware fix and architectural change
 * **Hardened low-battery sleep, USB suspend & battery display (`nut65.c`, `wls.c`):**
   * Hardened 0%-battery `lower_sleep` with full row/UART/`A12` EXTI isolation, 50 ms USB-insert debounce, immediate STOP re-entry, and removal of the unpumped `md_send_devctrl` + `wait_ms(200)` stall before `__WFI()`.
   * Cut `HS_LED_BOOSTING_PIN` (`A9`) alongside `LED_POWER_EN_PIN` (`A8`) in `suspend_power_down_kb()`.
-  * Added immediate `md_inquire_bat()` at boot (`wireless_post_task()`) and changed `bat_query_render()` to ceiling rounding `(bat + 9) / 10` clamped to `1..10` (`91–100%` lights all 10 keys).
+  * Added immediate `md_inquire_bat()` at boot (`wireless_post_task()`), changed `bat_query_render()` to ceiling rounding `(bat + 9) / 10` clamped to `1..10` (`91–100%` lights all 10 keys), and exposed read-only `id_battery_status` (`0x08` on custom channel `0`: `[percent, charging, full]`) for USB & 2.4G battery reporting in the KDE Plasmoid.
 * **Fixed WB32 STOP mode & EXTI bugs (`lpwr_wb32.c`, `lowpower.c`, `wls.c`):**
   * Fixed bitshift typo `NVIC->ICPR[i] = (0x01UL < j)` → `<<` in `wb32_stop_mode()` that failed to clear pending NVIC interrupts before `__WFI()`.
   * Fixed an interrupt-masking race where `lpwr_exti_init()` ran under `chSysLock()` while `palEnableLineEvent()` re-enabled interrupts before `irqInit()`, allowing a pending EXTI to call `irqDeinit()` before `__WFI()`. Switched to `chSysDisable()` + `palEnableLineEventI()` / `palDisableLineEventI()`.
