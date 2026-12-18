@@ -31,7 +31,7 @@ Put the keyboard into `wb32-dfu` bootloader mode using either method:
 
 ## VIA Configuration
 
-Load [`NUT65.json`](NUT65.json) in VIA's **Design** tab (with V3 definitions enabled). From VIA you can configure:
+Load [`NUT65.json`](NUT65.json) in VIA's **Design** tab (leave **Use V2 definitions** off). From VIA you can configure:
 
 * **Keymap & Macros:** 5 layers (`5×15` matrix) and up to 32 macros.
 * **Lighting → Backlight:** Brightness, Effect (44 QMK RGB Matrix animations + All Off), Speed, and Color. Turning Backlight off keeps the Front Light Bar and status indicators active.

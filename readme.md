@@ -37,7 +37,7 @@ qmk compile -kb leku/nut65 -km default
 qmk flash -kb leku/nut65 -km default
 ```
 
-Load [`keyboards/leku/nut65/NUT65.json`](keyboards/leku/nut65/NUT65.json) in VIA's **Design** tab (V3 definitions enabled) to configure keymaps, macros, backlight, front light bar, and keyboard settings.
+Load [`keyboards/leku/nut65/NUT65.json`](keyboards/leku/nut65/NUT65.json) in VIA's **Design** tab (leave **Use V2 definitions** off) to configure keymaps, macros, backlight, front light bar, and keyboard settings.
 
 ## Upstream & License
 

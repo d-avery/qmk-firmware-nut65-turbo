@@ -2,7 +2,7 @@
   "name": "NUT65",
   "vendorId": "0x342D",
   "productId": "0xE51A",
-  "keycodes": ["qmk_lighting"],
+  "keycodes": ["qmk_rgb_matrix_keycodes"],
   "menus": [
     {
       "label": "Lighting",
