@@ -116,8 +116,9 @@ compile_commands.json
 .clangd/
 .cache/
 
-# VIA(L) files that don't belong in QMK repo
+# VIA(L) files and built release packages that don't belong in QMK repo
 via*.json
+*.plasmoid
 
 # Keep only the Weikav / LEKU NUT65 and its shared linker wireless stack
 /keyboards/*

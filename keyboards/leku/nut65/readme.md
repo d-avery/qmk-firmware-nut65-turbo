@@ -117,15 +117,30 @@ Full NKRO works out of the box in USB wired mode. In 2.4G wireless mode, the don
 
 * Live battery percentage & charging status (header + tray tooltip, USB and 2.4G)
 * Key Backlight & Front Light Bar brightness sliders, effect dropdowns, effect speed sliders, and native color pickers
-* Wireless Sleep Timeout dropdown and Low-Latency Mode (1 ms) toggle
+* Wireless Sleep Timeout dropdown, Low-Latency Mode (1 ms) toggle, and Charging / Battery LED toggle
+* Automatic warning banner on 2.4G if the Linux `hid-bpf` NKRO fixup is not active
 
-Install (or upgrade with `--upgrade`):
+Install from the repo directory or a `.plasmoid` release package (use `--upgrade` to update):
 
 ```sh
 kpackagetool6 --type Plasma/Applet --install keyboards/leku/nut65/plasmoid
+# or from a release archive:
+kpackagetool6 --type Plasma/Applet --install nut65-plasmoid.plasmoid
 ```
 
-Then enable **NUT65 Keyboard** in your System Tray settings (or add it to a panel). Requires read/write access to the keyboard's `/dev/hidraw*` device (`VID 342d`, `PID e51a`).
+Then enable **NUT65 Keyboard** in your System Tray settings (or add it to a panel).
+
+### Linux Permissions (`udev`)
+
+Install [`udev/99-nut65.rules`](udev/99-nut65.rules) so VIA (`usevia.app`), the KDE Plasma widget, and `wb32-dfu-updater_cli` / `qmk flash` work without `sudo`:
+
+```sh
+sudo cp keyboards/leku/nut65/udev/99-nut65.rules /etc/udev/rules.d/
+sudo udevadm control --reload-rules
+sudo udevadm trigger
+```
+
+Unplug and replug the USB cable / 2.4G dongle afterwards.
 
 ## Improvements Over Stock Firmware
 

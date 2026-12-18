@@ -42,6 +42,7 @@ PlasmoidItem {
 
     property int sleepTimeout: 3
     property bool lowLatency: false
+    property bool indicatorLeds: true
 
     // Command coalescing queue so slider drags stay smooth without overlapping processes
     property bool busyGet: false
@@ -310,6 +311,7 @@ PlasmoidItem {
                     // Firmware value 7 is "Default (5 Minutes)", map to 3 ("5 Minutes")
                     root.sleepTimeout = res.sleepTimeout === 7 ? 3 : Math.max(0, Math.min(6, res.sleepTimeout));
                     root.lowLatency = !!res.lowLatency;
+                    root.indicatorLeds = res.indicatorLeds !== false;
                 } else {
                     root.connected = false;
                     root.errorKind = res.error || "disconnected";
@@ -871,6 +873,31 @@ PlasmoidItem {
                                 onToggled: {
                                     root.lowLatency = checked;
                                     root.enqueueSet("low_latency", [checked ? 1 : 0], true);
+                                }
+                            }
+                        }
+
+                        RowLayout {
+                            Layout.fillWidth: true
+                            spacing: Kirigami.Units.smallSpacing
+
+                            PlasmaComponents3.Label {
+                                text: i18n("Charging / Battery LED")
+                                Layout.fillWidth: true
+                            }
+
+                            PlasmaComponents3.Switch {
+                                id: indicatorLedsSwitch
+
+                                Binding {
+                                    target: indicatorLedsSwitch
+                                    property: "checked"
+                                    value: root.indicatorLeds
+                                }
+
+                                onToggled: {
+                                    root.indicatorLeds = checked;
+                                    root.enqueueSet("indicator_leds", [checked ? 1 : 0], true);
                                 }
                             }
                         }

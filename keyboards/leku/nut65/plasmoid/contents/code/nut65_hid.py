@@ -36,6 +36,7 @@ VAL_LB_EFFECT = 3
 VAL_LB_SPEED = 4
 VAL_LB_COLOR = 5
 VAL_LOW_LATENCY = 6
+VAL_INDICATOR_LEDS = 7
 VAL_BATTERY_STATUS = 8
 
 
@@ -220,9 +221,10 @@ def cmd_get():
         lb_col = custom_get(fd, CH_CUSTOM, VAL_LB_COLOR)
         sleep_to = custom_get(fd, CH_CUSTOM, VAL_SLEEP_TIMEOUT)
         low_lat = custom_get(fd, CH_CUSTOM, VAL_LOW_LATENCY)
+        ind_leds = custom_get(fd, CH_CUSTOM, VAL_INDICATOR_LEDS)
         bat_stat = custom_get(fd, CH_CUSTOM, VAL_BATTERY_STATUS)
 
-        if any(x is None for x in (bl_bri, bl_eff, bl_spd, bl_col, lb_bri, lb_eff, lb_spd, lb_col, sleep_to, low_lat)):
+        if any(x is None for x in (bl_bri, bl_eff, bl_spd, bl_col, lb_bri, lb_eff, lb_spd, lb_col, sleep_to, low_lat, ind_leds)):
             return {"connected": False, "error": "timeout"}
 
         battery = None
@@ -254,6 +256,7 @@ def cmd_get():
             },
             "sleepTimeout": sleep_to[0],
             "lowLatency": low_lat[0] != 0,
+            "indicatorLeds": ind_leds[0] != 0,
         }
     except OSError as exc:
         return {"connected": False, "error": str(exc)}
@@ -320,6 +323,8 @@ def cmd_set(args):
             ok = custom_set(fd, CH_CUSTOM, VAL_SLEEP_TIMEOUT, [clamp(vals[0], 0, 7)], save=save)
         elif key == "low_latency":
             ok = custom_set(fd, CH_CUSTOM, VAL_LOW_LATENCY, [1 if int(vals[0]) else 0], save=save)
+        elif key == "indicator_leds":
+            ok = custom_set(fd, CH_CUSTOM, VAL_INDICATOR_LEDS, [1 if int(vals[0]) else 0], save=save)
         else:
             return {"ok": False, "error": f"unknown key: {key}"}
 

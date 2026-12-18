@@ -1,0 +1,5 @@
+# Weikav / LEKU NUT65 (USB wired + 2.4G wireless dongle) — VIA WebHID & KDE Plasmoid access
+KERNEL=="hidraw*", SUBSYSTEM=="hidraw", ATTRS{idVendor}=="342d", ATTRS{idProduct}=="e51a", TAG+="uaccess"
+
+# WB32FQ95 DFU Bootloader — rootless flashing with wb32-dfu-updater_cli / qmk flash
+SUBSYSTEMS=="usb", ATTRS{idVendor}=="342d", ATTRS{idProduct}=="dfa0", TAG+="uaccess"
