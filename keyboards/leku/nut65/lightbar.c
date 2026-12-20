@@ -19,6 +19,15 @@ static lightbar_config_t lb_cfg = {
     .speed  = 128,
 };
 
+/* Shadow cache for LB_MODE_SYNC so incremental RGB animations (Raindrops,
+ * Pixel Rain, Pixel Flow, Digital Rain, etc.) are never compounded by
+ * in-place rescaling across frames. */
+static rgb_led_t sync_raw[LIGHTBAR_LED_COUNT];
+static rgb_led_t sync_out[LIGHTBAR_LED_COUNT];
+static uint8_t   sync_raw_v[LIGHTBAR_LED_COUNT];
+static bool      sync_cache_valid = false;
+static uint8_t   sync_last_effect = 0xFF;
+
 void lightbar_mux_init(void) {
 #ifdef LIGHTBAR_MUSIC_MODE_PIN
     gpio_set_pin_output(LIGHTBAR_MUSIC_MODE_PIN);
@@ -162,6 +171,7 @@ void lightbar_render(uint8_t led_min, uint8_t led_max) {
     }
 
     if (!lb_cfg.enable || lb_cfg.mode == LB_MODE_OFF || lb_cfg.val == 0) {
+        sync_cache_valid = false;
         for (uint8_t i = start; i < end; i++) {
             rgb_matrix_set_color(i, 0, 0, 0);
         }
@@ -172,6 +182,7 @@ void lightbar_render(uint8_t led_min, uint8_t led_max) {
 
     if (lb_cfg.mode == LB_MODE_SYNC) {
         if (rgb_matrix_get_flags() == LED_FLAG_NONE) {
+            sync_cache_valid = false;
             for (uint8_t i = start; i < end; i++) {
                 rgb_matrix_set_color(i, 0, 0, 0);
             }
@@ -179,25 +190,48 @@ void lightbar_render(uint8_t led_min, uint8_t led_max) {
         }
         /* QMK RGB Matrix already rendered the active backlight effect onto
          * LEDs 71..150 (LED_FLAG_UNDERGLOW) scaled by Backlight brightness (bm_v).
-         * Rescale from bm_v to the lightbar's own brightness (val) so changing
-         * Backlight brightness does not affect the Front Light Bar. */
+         * Cache unscaled pixels so incremental animations aren't repeatedly
+         * rescaled on untouched LEDs, then rescale to lightbar brightness (val). */
         extern rgb_led_t rgb_matrix_ws2812_array[RGB_MATRIX_LED_COUNT];
-        uint8_t          bm_v = rgb_matrix_get_val();
-        if (bm_v > 0) {
-            for (uint8_t i = start; i < end; i++) {
-                uint32_t r = ((uint32_t)rgb_matrix_ws2812_array[i].r * val + bm_v / 2) / bm_v;
-                uint32_t g = ((uint32_t)rgb_matrix_ws2812_array[i].g * val + bm_v / 2) / bm_v;
-                uint32_t b = ((uint32_t)rgb_matrix_ws2812_array[i].b * val + bm_v / 2) / bm_v;
-                lightbar_set_led_safe(i, r > 255 ? 255 : (uint8_t)r, g > 255 ? 255 : (uint8_t)g, b > 255 ? 255 : (uint8_t)b);
+        uint8_t          bm_v   = rgb_matrix_get_val();
+        uint8_t          effect = rgb_matrix_get_mode();
+        if (effect != sync_last_effect) {
+            sync_cache_valid = false;
+            sync_last_effect = effect;
+        }
+
+        for (uint8_t i = start; i < end; i++) {
+            uint8_t   idx = i - LIGHTBAR_LED_START;
+            rgb_led_t cur = rgb_matrix_ws2812_array[i];
+
+            if (!sync_cache_valid ||
+                cur.r != sync_out[idx].r ||
+                cur.g != sync_out[idx].g ||
+                cur.b != sync_out[idx].b) {
+                sync_raw[idx]   = cur;
+                sync_raw_v[idx] = bm_v;
             }
-        } else {
-            RGB rgb = hsv_to_rgb((HSV){.h = rgb_matrix_get_hue(), .s = rgb_matrix_get_sat(), .v = val});
-            for (uint8_t i = start; i < end; i++) {
+
+            uint8_t src_v = sync_raw_v[idx];
+            if (src_v > 0) {
+                uint32_t r = ((uint32_t)sync_raw[idx].r * val + src_v / 2) / src_v;
+                uint32_t g = ((uint32_t)sync_raw[idx].g * val + src_v / 2) / src_v;
+                uint32_t b = ((uint32_t)sync_raw[idx].b * val + src_v / 2) / src_v;
+                lightbar_set_led_safe(i, r > 255 ? 255 : (uint8_t)r, g > 255 ? 255 : (uint8_t)g, b > 255 ? 255 : (uint8_t)b);
+            } else {
+                RGB rgb = hsv_to_rgb((HSV){.h = rgb_matrix_get_hue(), .s = rgb_matrix_get_sat(), .v = val});
                 lightbar_set_led_safe(i, rgb.r, rgb.g, rgb.b);
             }
+            sync_out[idx] = rgb_matrix_ws2812_array[i];
+        }
+
+        if (end >= RGB_MATRIX_LED_COUNT) {
+            sync_cache_valid = true;
         }
         return;
     }
+
+    sync_cache_valid = false;
 
     /* Smooth speed-scaled phase counter derived from QMK's g_rgb_timer */
     uint8_t time = scale16by8(g_rgb_timer, qadd8(lb_cfg.speed / 4, 8));

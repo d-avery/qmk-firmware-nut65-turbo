@@ -19,7 +19,7 @@
 #endif
 
 #ifndef MD_SEND_PKT_PAYLOAD_MAX
-#    define MD_SEND_PKT_PAYLOAD_MAX ((MD_RAW_SIZE) + 4)
+#    define MD_SEND_PKT_PAYLOAD_MAX (SMSG_PAYLOAD_LEN)
 #endif
 
 #ifndef MD_BT1_NAME
@@ -119,11 +119,18 @@ void md_receive_host_cb(bool resume) __attribute__((weak));
 void md_receive_host_cb(bool resume) {}
 
 static void md_receive_msg_task(void) {
-    static uint32_t data_count = 0x00;
-    static uint8_t data_remain = 0x00;
+    static uint32_t data_count   = 0x00;
+    static uint8_t  data_remain  = 0x00;
+    static uint32_t rx_last_time = 0x00;
 
     while (uart_available()) {
         uint8_t data = uart_read();
+
+        if (data_count > 0 && sync_timer_elapsed32(rx_last_time) > 50) {
+            data_count  = 0;
+            data_remain = 0;
+        }
+        rx_last_time = sync_timer_read32();
 
         switch (data_count) {
             case 0: { // cmd
@@ -202,7 +209,9 @@ static void md_receive_msg_task(void) {
                     len   = md_rev_payload[2];
                     pdata = &md_rev_payload[3];
 
-                    if (len == sizeof(md_raw_payload)) {
+                    if (md_rev_payload[1] == MD_REV_CMD_RAW_OUT &&
+                        len == sizeof(md_raw_payload) &&
+                        data_count == (uint32_t)(len + 4)) {
                         memcpy(md_raw_payload, pdata, len);
                         md_receive_raw_cb(md_raw_payload, len);
                     }
@@ -268,7 +277,7 @@ static void md_send_pkt_task(void) {
             smsg_set_state(smsg_state_free);
         } // break;
         case smsg_state_free: {
-            uint32_t size = smsg_peek(md_pkt_payload);
+            uint32_t size = smsg_peek(md_pkt_payload, sizeof(md_pkt_payload));
             if (size) {
                 md_send_pkt(md_pkt_payload, size);
                 smsg_timer = sync_timer_read32();

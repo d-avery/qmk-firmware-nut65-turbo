@@ -127,7 +127,7 @@ void wireless_send_nkro(report_nkro_t *report) {
     // wireless_driver.send_keyboard(&temp_report_keyboard);
     uint32_t wait_start = sync_timer_read32();
     while (smsg_is_busy() && sync_timer_elapsed32(wait_start) < 50) {
-        wireless_task();
+        md_main_task();
     }
     host_keyboard_send(&temp_report_keyboard);
     md_send_nkro(wls_report_nkro);
@@ -158,8 +158,8 @@ void wireless_send_mouse(report_mouse_t *report) {
         wls_report_mouse.buttons = report->buttons;
         wls_report_mouse.x       = report->x;
         wls_report_mouse.y       = report->y;
-        wls_report_mouse.z       = report->h;
-        wls_report_mouse.h       = report->v;
+        wls_report_mouse.z       = report->v;
+        wls_report_mouse.h       = report->h;
     }
 
     md_send_mouse((uint8_t *)&wls_report_mouse);

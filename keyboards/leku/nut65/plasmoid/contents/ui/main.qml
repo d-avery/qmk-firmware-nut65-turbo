@@ -44,9 +44,10 @@ PlasmoidItem {
     property bool lowLatency: false
     property bool indicatorLeds: true
 
-    // Command coalescing queue so slider drags stay smooth without overlapping processes
+    // Command coalescing queue so get/set never overlap on /dev/hidraw
     property bool busyGet: false
     property bool busySet: false
+    property bool pendingRefresh: false
     property var pendingSets: ({})
     property int cmdCounter: 0
 
@@ -189,6 +190,12 @@ PlasmoidItem {
         if (busyGet) {
             return;
         }
+        if (busySet) {
+            pendingRefresh = true;
+            loading = true;
+            return;
+        }
+        pendingRefresh = false;
         busyGet = true;
         loading = true;
         cmdCounter += 1;
@@ -202,7 +209,7 @@ PlasmoidItem {
     }
 
     function flushNextSet() {
-        if (busySet) {
+        if (busySet || busyGet) {
             return;
         }
         const keys = Object.keys(pendingSets);
@@ -277,11 +284,13 @@ PlasmoidItem {
             if (!stdout) {
                 root.connected = false;
                 root.errorKind = "disconnected";
+                root.flushNextSet();
                 return;
             }
             try {
                 const res = JSON.parse(stdout);
                 if (res.connected) {
+                    const p = root.pendingSets;
                     root.connected = true;
                     root.errorKind = "";
                     root.transport = res.transport || "";
@@ -298,20 +307,42 @@ PlasmoidItem {
                         root.batterySupported = false;
                     }
                     // QMK VIA uses scale8(255, 160) = 159 -> GET returns 253 as its 100% max
-                    root.blBrightness = res.backlight.brightness >= 253 ? 255 : res.backlight.brightness;
-                    root.blEffect = res.backlight.effect;
-                    root.blSpeed = res.backlight.speed;
-                    root.blHue = res.backlight.hue;
-                    root.blSat = res.backlight.sat;
-                    root.lbBrightness = res.lightbar.brightness;
-                    root.lbEffect = res.lightbar.effect;
-                    root.lbSpeed = res.lightbar.speed;
-                    root.lbHue = res.lightbar.hue;
-                    root.lbSat = res.lightbar.sat;
+                    if (!("bl_brightness" in p)) {
+                        root.blBrightness = res.backlight.brightness >= 253 ? 255 : res.backlight.brightness;
+                    }
+                    if (!("bl_effect" in p)) {
+                        root.blEffect = res.backlight.effect;
+                    }
+                    if (!("bl_speed" in p)) {
+                        root.blSpeed = res.backlight.speed;
+                    }
+                    if (!("bl_color" in p)) {
+                        root.blHue = res.backlight.hue;
+                        root.blSat = res.backlight.sat;
+                    }
+                    if (!("lb_brightness" in p)) {
+                        root.lbBrightness = res.lightbar.brightness;
+                    }
+                    if (!("lb_effect" in p)) {
+                        root.lbEffect = res.lightbar.effect;
+                    }
+                    if (!("lb_speed" in p)) {
+                        root.lbSpeed = res.lightbar.speed;
+                    }
+                    if (!("lb_color" in p)) {
+                        root.lbHue = res.lightbar.hue;
+                        root.lbSat = res.lightbar.sat;
+                    }
                     // Firmware value 7 is "Default (5 Minutes)", map to 3 ("5 Minutes")
-                    root.sleepTimeout = res.sleepTimeout === 7 ? 3 : Math.max(0, Math.min(6, res.sleepTimeout));
-                    root.lowLatency = !!res.lowLatency;
-                    root.indicatorLeds = res.indicatorLeds !== false;
+                    if (!("sleep_timeout" in p)) {
+                        root.sleepTimeout = res.sleepTimeout === 7 ? 3 : Math.max(0, Math.min(6, res.sleepTimeout));
+                    }
+                    if (!("low_latency" in p)) {
+                        root.lowLatency = !!res.lowLatency;
+                    }
+                    if (!("indicator_leds" in p)) {
+                        root.indicatorLeds = res.indicatorLeds !== false;
+                    }
                 } else {
                     root.connected = false;
                     root.errorKind = res.error || "disconnected";
@@ -320,6 +351,7 @@ PlasmoidItem {
                 root.connected = false;
                 root.errorKind = "parse";
             }
+            root.flushNextSet();
         }
     }
 
@@ -342,8 +374,27 @@ PlasmoidItem {
                     // ignore transient parse error
                 }
             }
-            root.flushNextSet();
+            if (Object.keys(root.pendingSets).length > 0) {
+                root.flushNextSet();
+            } else if (root.pendingRefresh) {
+                root.refreshState();
+            }
         }
+    }
+
+    // Persist Backlight slider edits made via mouse wheel or keyboard arrows
+    Timer {
+        id: blBrightnessSaveTimer
+        interval: 500
+        repeat: false
+        onTriggered: root.enqueueSet("bl_brightness", [root.blBrightness], true)
+    }
+
+    Timer {
+        id: blSpeedSaveTimer
+        interval: 500
+        repeat: false
+        onTriggered: root.enqueueSet("bl_speed", [root.blSpeed], true)
     }
 
     ColorDialog {
@@ -566,8 +617,12 @@ PlasmoidItem {
                                 const v = Math.round(value);
                                 root.blBrightness = v;
                                 root.enqueueSet("bl_brightness", [v], false);
+                                if (!pressed) {
+                                    blBrightnessSaveTimer.restart();
+                                }
                             }
                             onPressedChanged: {
+                                blBrightnessSaveTimer.stop();
                                 if (!pressed) {
                                     const v = Math.round(value);
                                     root.blBrightness = v;
@@ -640,8 +695,12 @@ PlasmoidItem {
                                     const v = Math.round(value);
                                     root.blSpeed = v;
                                     root.enqueueSet("bl_speed", [v], false);
+                                    if (!pressed) {
+                                        blSpeedSaveTimer.restart();
+                                    }
                                 }
                                 onPressedChanged: {
+                                    blSpeedSaveTimer.stop();
                                     if (!pressed) {
                                         const v = Math.round(value);
                                         root.blSpeed = v;

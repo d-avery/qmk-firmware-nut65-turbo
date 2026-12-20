@@ -394,8 +394,12 @@ void wireless_post_task(void) {
 
 bool state = false;
 
+static uint16_t       wls_long_press_keycode = 0x00;
+static deferred_token wls_long_press_token   = INVALID_DEFERRED_TOKEN;
+
 uint32_t wls_process_long_press(uint32_t trigger_time, void *cb_arg) {
-    uint16_t keycode = *((uint16_t *)cb_arg);
+    uint16_t keycode     = *((uint16_t *)cb_arg);
+    wls_long_press_token = INVALID_DEFERRED_TOKEN;
 
     switch (keycode) {
         case KC_BT1: {
@@ -454,27 +458,25 @@ uint32_t wls_process_long_press(uint32_t trigger_time, void *cb_arg) {
 }
 
 bool process_record_wls(uint16_t keycode, keyrecord_t *record) {
-    static uint16_t       keycode_shadow               = 0x00;
-    static deferred_token wls_process_long_press_token = INVALID_DEFERRED_TOKEN;
-
-    keycode_shadow = keycode;
-
 #    ifndef WLS_KEYCODE_PAIR_TIME
 #        define WLS_KEYCODE_PAIR_TIME 3000
 #    endif
 
-#    define WLS_KEYCODE_EXEC(wls_dev)                                                                                          \
-        do {                                                                                                                   \
-            if (record->event.pressed) {                                                                                       \
-                if (wireless_get_current_devs() != (wls_dev))                                                                  \
-                    wireless_devs_change(wireless_get_current_devs(), (wls_dev), false);                                       \
-                if (wls_process_long_press_token == INVALID_DEFERRED_TOKEN) {                                                  \
-                    wls_process_long_press_token = defer_exec(WLS_KEYCODE_PAIR_TIME, wls_process_long_press, &keycode_shadow); \
-                }                                                                                                              \
-            } else {                                                                                                           \
-                cancel_deferred_exec(wls_process_long_press_token);                                                            \
-                wls_process_long_press_token = INVALID_DEFERRED_TOKEN;                                                         \
-            }                                                                                                                  \
+#    define WLS_KEYCODE_EXEC(wls_dev)                                                                                       \
+        do {                                                                                                                \
+            if (record->event.pressed) {                                                                                    \
+                if (wireless_get_current_devs() != (wls_dev))                                                               \
+                    wireless_devs_change(wireless_get_current_devs(), (wls_dev), false);                                    \
+                if (wls_long_press_token != INVALID_DEFERRED_TOKEN) {                                                       \
+                    cancel_deferred_exec(wls_long_press_token);                                                             \
+                }                                                                                                           \
+                wls_long_press_keycode = keycode;                                                                           \
+                wls_long_press_token   = defer_exec(WLS_KEYCODE_PAIR_TIME, wls_process_long_press, &wls_long_press_keycode); \
+            } else if (keycode == wls_long_press_keycode) {                                                                 \
+                cancel_deferred_exec(wls_long_press_token);                                                                 \
+                wls_long_press_token   = INVALID_DEFERRED_TOKEN;                                                            \
+                wls_long_press_keycode = 0x00;                                                                              \
+            }                                                                                                               \
         } while (false)
 
     switch (keycode) {
@@ -565,8 +567,7 @@ bool process_record_wls(uint16_t keycode, keyrecord_t *record) {
 }
 #endif
 
-static void handle_key_with_layer(uint16_t normal_code, uint16_t alt_code, keyrecord_t *record) {
-    uint16_t target_code = confinfo.f_layer_swap ? alt_code : normal_code;
+static void send_swapped_key(uint16_t target_code, keyrecord_t *record) {
     if (record->event.pressed) {
         register_code(target_code);
     } else {
@@ -575,40 +576,52 @@ static void handle_key_with_layer(uint16_t normal_code, uint16_t alt_code, keyre
 }
 
 static bool hs_process_f_layer(uint16_t keycode, keyrecord_t *record) {
-    switch (keycode) {
-        case KC_1:    handle_key_with_layer(KC_1, KC_F1, record); return false;
-        case KC_2:    handle_key_with_layer(KC_2, KC_F2, record); return false;
-        case KC_3:    handle_key_with_layer(KC_3, KC_F3, record); return false;
-        case KC_4:    handle_key_with_layer(KC_4, KC_F4, record); return false;
-        case KC_5:    handle_key_with_layer(KC_5, KC_F5, record); return false;
-        case KC_6:    handle_key_with_layer(KC_6, KC_F6, record); return false;
-        case KC_7:    handle_key_with_layer(KC_7, KC_F7, record); return false;
-        case KC_8:    handle_key_with_layer(KC_8, KC_F8, record); return false;
-        case KC_9:    handle_key_with_layer(KC_9, KC_F9, record); return false;
-        case KC_0:    handle_key_with_layer(KC_0, KC_F10, record); return false;
-        case KC_MINS: handle_key_with_layer(KC_MINS, KC_F11, record); return false;
-        case KC_EQL:  handle_key_with_layer(KC_EQL, KC_F12, record); return false;
+    if (!confinfo.f_layer_swap) {
+        return true;
+    }
 
-        case KC_F1:   handle_key_with_layer(KC_F1,  KC_MYCM, record); return false;
-        case KC_F2:   handle_key_with_layer(KC_F2,  KC_WHOM, record); return false;
-        case KC_F3:   handle_key_with_layer(KC_F3,  KC_MAIL, record); return false;
-        case KC_F4:   handle_key_with_layer(KC_F4,  KC_CALC, record); return false;
-        case KC_F5:   handle_key_with_layer(KC_F5,  KC_MSEL, record); return false;
-        case KC_F6:   handle_key_with_layer(KC_F6,  KC_MSTP, record); return false;
-        case KC_F7:   handle_key_with_layer(KC_F7,  KC_MPRV, record); return false;
-        case KC_F8:   handle_key_with_layer(KC_F8,  KC_MPLY, record); return false;
-        case KC_F9:   handle_key_with_layer(KC_F9,  KC_MNXT, record); return false;
-        case KC_F10:  handle_key_with_layer(KC_F10, KC_MUTE, record); return false;
-        case KC_F11:  handle_key_with_layer(KC_F11, KC_VOLD, record); return false;
-        case KC_F12:  handle_key_with_layer(KC_F12, KC_VOLU, record); return false;
+    switch (keycode) {
+        case KC_1:    send_swapped_key(KC_F1,   record); return false;
+        case KC_2:    send_swapped_key(KC_F2,   record); return false;
+        case KC_3:    send_swapped_key(KC_F3,   record); return false;
+        case KC_4:    send_swapped_key(KC_F4,   record); return false;
+        case KC_5:    send_swapped_key(KC_F5,   record); return false;
+        case KC_6:    send_swapped_key(KC_F6,   record); return false;
+        case KC_7:    send_swapped_key(KC_F7,   record); return false;
+        case KC_8:    send_swapped_key(KC_F8,   record); return false;
+        case KC_9:    send_swapped_key(KC_F9,   record); return false;
+        case KC_0:    send_swapped_key(KC_F10,  record); return false;
+        case KC_MINS: send_swapped_key(KC_F11,  record); return false;
+        case KC_EQL:  send_swapped_key(KC_F12,  record); return false;
+
+        case KC_F1:   send_swapped_key(KC_1,    record); return false;
+        case KC_F2:   send_swapped_key(KC_2,    record); return false;
+        case KC_F3:   send_swapped_key(KC_3,    record); return false;
+        case KC_F4:   send_swapped_key(KC_4,    record); return false;
+        case KC_F5:   send_swapped_key(KC_5,    record); return false;
+        case KC_F6:   send_swapped_key(KC_6,    record); return false;
+        case KC_F7:   send_swapped_key(KC_7,    record); return false;
+        case KC_F8:   send_swapped_key(KC_8,    record); return false;
+        case KC_F9:   send_swapped_key(KC_9,    record); return false;
+        case KC_F10:  send_swapped_key(KC_0,    record); return false;
+        case KC_F11:  send_swapped_key(KC_MINS, record); return false;
+        case KC_F12:  send_swapped_key(KC_EQL,  record); return false;
     }
     return true;
 }
 
 bool pre_process_record_kb(uint16_t keycode, keyrecord_t *record) {
-    if (travel_lock || travel_lock_wait_release || lower_sleep ||
-        lpwr_get_state() == LPWR_PRESLEEP || lpwr_get_state() == LPWR_STOP) {
+    if (travel_lock || travel_lock_wait_release || lower_sleep) {
         return false;
+    }
+    /* Abort normal auto-sleep cleanly if a key is pressed during the presleep/stop window. */
+    lpwr_state_t st = lpwr_get_state();
+    if (st == LPWR_PRESLEEP) {
+        lpwr_set_state(LPWR_NORMAL);
+        lpwr_set_timeout_manual(false);
+    } else if (st == LPWR_STOP) {
+        lpwr_update_timestamp();
+        lpwr_set_state(LPWR_WAKEUP);
     }
     return pre_process_record_user(keycode, record);
 }
@@ -619,10 +632,6 @@ bool process_record_kb(uint16_t keycode, keyrecord_t *record) {
     }
 
     if (!process_record_user(keycode, record)) {
-        return false;
-    }
-
-    if (!hs_process_f_layer(keycode, record)) {
         return false;
     }
 
@@ -641,6 +650,10 @@ bool process_record_kb(uint16_t keycode, keyrecord_t *record) {
         if (IS_BASIC_KEYCODE(keycode) || IS_MODIFIER_KEYCODE(keycode)) {
             return false;
         }
+    }
+
+    if (!hs_process_f_layer(keycode, record)) {
+        return false;
     }
 
     switch (keycode) {
@@ -698,6 +711,7 @@ bool process_record_kb(uint16_t keycode, keyrecord_t *record) {
 
         case KC_FTOG: {
             if (record->event.pressed) {
+                clear_keys();
                 confinfo.f_layer_swap = !confinfo.f_layer_swap;
                 eeconfig_confinfo_update();
             }
@@ -972,7 +986,7 @@ static void wb32_usb_ep0_kick(void) {
         return;
     }
 
-    nvicDisableVector(WB32_USB1_NUMBER);
+    chSysDisable();
     if ((USBD1.state == USB_READY || USBD1.state == USB_SELECTED || USBD1.state == USB_ACTIVE) &&
         USBD1.ep0state == USB_EP0_STP_WAITING) {
         uint8_t saved_index = WB32_USB->INDEX;
@@ -982,7 +996,7 @@ static void wb32_usb_ep0_kick(void) {
         }
         WB32_USB->INDEX = saved_index;
     }
-    nvicEnableVector(WB32_USB1_NUMBER, WB32_USB_USB1_IRQ_PRIORITY);
+    chSysEnable();
 }
 
 static bool led_rail_needed(void) {

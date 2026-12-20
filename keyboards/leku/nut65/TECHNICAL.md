@@ -6,7 +6,7 @@ Detailed under-the-hood breakdown of every firmware fix and architectural change
 
 * **Fixed 5–20 s USB enumeration stalls (`Fn + T` / wake from sleep):**
   * **USB IRQ priority (`mcuconf.h`):** Raised `WB32_USB_USB1_IRQ_PRIORITY` from `13` (lowest on the chip, below UART3, WS2812 SPI, and QSPI flash) to `6`.
-  * **WB32 ChibiOS USB LLD EP0 race (`nut65.c`):** Added `wb32_usb_ep0_kick()` to recover from a race in `lib/chibios-contrib/.../USBv1/hal_usb_lld.c` (`usb_serve_ep0_handler()`), where a `SETUP` packet arriving right as an EP0 IN stage finishes (`USB_EP0_IN_TX`) can be left stranded in `OUTPKTRDY` after `ep0state` returns to `USB_EP0_STP_WAITING`, stalling enumeration until the host's 5 s `USB_CTRL_GET_TIMEOUT` expires.
+  * **WB32 ChibiOS USB LLD EP0 race (`nut65.c`):** Added `wb32_usb_ep0_kick()` (guarded with `chSysDisable()`/`chSysEnable()`) to recover from a race in `lib/chibios-contrib/.../USBv1/hal_usb_lld.c` (`usb_serve_ep0_handler()`), where a `SETUP` packet arriving right as an EP0 IN stage finishes (`USB_EP0_IN_TX`) can be left stranded in `OUTPKTRDY` after `ep0state` returns to `USB_EP0_STP_WAITING`, stalling enumeration until the host's 5 s `USB_CTRL_GET_TIMEOUT` expires.
   * **Deferred SPI flash writes (`nut65.c`):** Mode switches call `eeconfig_confinfo_mark_dirty()` instead of writing immediately, avoiding synchronous external SPI flash erases/writes during USB host enumeration.
 * **Clean USB reconnect & indicator handling (`transport.c`, `nut65.c`):**
   * Added `usb_transport_reconnect()` (proper D+ pull-up disconnect → `usbDisconnectBus` → `usbStop` → 100 ms delay → `restart_usb_driver` → D+ pull-up enable).
@@ -17,7 +17,7 @@ Detailed under-the-hood breakdown of every firmware fix and architectural change
 
 * **Independent VIA RGB zone (`lightbar.c`, `lightbar.h`, `wls.c`, `NUT65.json`):**
   * Removed the legacy music-reactive light bar mode and held the hardware LED mux (`B6`) permanently low so all 80 front bar LEDs (indices `71`–`150`) are driven directly by QMK.
-  * Exposed independent VIA controls for effect (`Off`, `Solid Color`, `Breathing`, `Color Cycle`, `Rainbow Wave L→R / R→L`, `Rainbow Center-Out`, and `Sync with Backlight` with independent brightness), speed, HSV color, and brightness (`1/255` minimum floor, `128/255` max cap, `R+G+B <= 255` per-LED current cap).
+  * Exposed independent VIA controls for effect (`Off`, `Solid Color`, `Breathing`, `Color Cycle`, `Rainbow Wave L→R / R→L`, `Rainbow Center-Out`, and `Sync with Backlight` with independent brightness via an unscaled per-LED shadow cache so incremental RGB animations like `Raindrops` and `Digital Rain` are not compounded across frames), speed, HSV color, and brightness (`1/255` minimum floor, `128/255` max cap, `R+G+B <= 255` per-LED current cap).
 * **Fixed `RGB_TOG` / VIA Backlight Off (`nut65.c`, `wls.c`):**
   * Turning key backlight off (`RGB_TOG` or VIA Backlight Effect = `0`) toggles `LED_FLAG_NONE` while keeping `rgb_matrix_task` enabled so the Front Light Bar, status indicators, and battery monitor keep working.
 * **Indicator flicker, EEPROM wear & bloat (`nut65.c`):**
@@ -37,7 +37,7 @@ Detailed under-the-hood breakdown of every firmware fix and architectural change
   * Powers down LEDs (`A8`, `A9`), USB, and wireless radio (`MD_SND_CMD_DEVCTRL_USB` queued before `LPWR_PRESLEEP`), then enters WB32 STOP LP4 deep sleep.
   * Unselects 14/15 matrix columns (`setPinInputHigh`), drives `Insert`'s column low, disables EXTI on all other rows, `UART_RX_PIN`, and `A12` so only `Insert` and `HS_BAT_CABLE_PIN` (`A7`) can wake STOP.
   * Verifies `Caps Lock + Right Shift + Insert` over 2 consecutive 10 ms scans (rejecting >4-key bag mashing) or 50 ms steady-HIGH on `HS_BAT_CABLE_PIN` (ignoring USB-unplug contact bounce).
-  * Loops rejected wakes directly back into `lpwr_enter_stop()` via `lpwr_should_reenter_stop_hook()` and blocks all key events in `pre_process_record_kb()` while locked, sleeping, or waiting for wake-combo release.
+  * Loops rejected wakes directly back into `lpwr_enter_stop()` via `lpwr_should_reenter_stop_hook()`, blocks all key events in `pre_process_record_kb()` while locked, low-battery sleeping, or waiting for wake-combo release, and cleanly aborts normal auto-sleep if a key arrives during `LPWR_PRESLEEP`/`LPWR_STOP`.
 * **Dynamic LED-rail power gating (`nut65.c`, `wls.c`):**
   * Automatically powers down `LED_POWER_EN_PIN` (`A8`) and `HS_LED_BOOSTING_PIN` (`A9`) after 500 ms (`LED_RAIL_IDLE_OFF_MS`) whenever both Key Backlight and Front Light Bar are off (or at 0 brightness) and no status indicator, blink, battery query, or charging/low-battery LED is active — eliminating idle WS2812 + 5 V boost quiescent draw (~70–100 mA) while awake without stopping `rgb_matrix_indicators_advanced_kb()` or battery monitoring.
   * Powers the rail back on immediately whenever any zone or indicator becomes active, with a non-blocking 15 ms post-wake `ws2812_setleds()` re-flush (`LED_RAIL_REFLASH_MS`) once the 5 V boost rail settles.
@@ -52,11 +52,16 @@ Detailed under-the-hood breakdown of every firmware fix and architectural change
 
 ## Wireless Stack & NKRO
 
-* **Fixed 2.4G / Bluetooth NKRO bugs (`wireless.c`):**
-  * Fixed out-of-bounds reads/writes on the 6KRO/NKRO buffers in `wireless_send_nkro()`, eliminated duplicate key slots across 6KRO and NKRO reports, and bounded the `smsg_is_busy()` wait to 50 ms instead of spinning forever.
-* **Fixed UART message queue bugs (`module.c`):**
+* **Fixed 2.4G / Bluetooth NKRO & mouse bugs (`wireless.c`):**
+  * Fixed out-of-bounds reads/writes on the 6KRO/NKRO buffers in `wireless_send_nkro()`, eliminated duplicate key slots across 6KRO and NKRO reports, bounded the `smsg_is_busy()` wait to 50 ms (pumping `md_main_task()` directly instead of re-entering `wireless_task()`), and fixed swapped vertical/horizontal wireless mouse scroll axes (`z`/`h`).
+* **Fixed UART message queue & pairing overflow bugs (`module.c`, `smsg.c`, `smsg.h`):**
+  * Fixed a 7-byte BSS buffer overflow during 2.4G pairing (`Fn + R` hold 3 s) where `md_send_product()` pushed a 43-byte Unicode product packet into `smsg` and `smsg_peek()` copied it into the 36-byte `md_pkt_payload`: raised `MD_SEND_PKT_PAYLOAD_MAX` to `SMSG_PAYLOAD_LEN` (`50`) and added a `max_size` bound to `smsg_peek()`.
   * Fixed the `smsg_retry = 0` reset bug in `md_send_pkt_task()` that prevented failed wireless packets from timing out and popping.
-  * Added bounds checks (`data > MD_RAW_SIZE`, `data_count >= sizeof(md_rev_payload)`) in `md_receive_msg_task()` to prevent corrupted UART packets from overflowing `md_rev_payload`.
+  * Added bounds checks (`data > MD_RAW_SIZE`, `data_count >= sizeof(md_rev_payload)`), an inter-byte 50 ms framing timeout, and `MD_REV_CMD_RAW_OUT` validation in `md_receive_msg_task()`.
+* **Fixed long-press wireless/debounce holds & `KC_FTOG` (`nut65.c`, `wls.c`):**
+  * Fixed `process_record_wls()` unconditionally overwriting `keycode_shadow` on every key event (which silently broke 3 s holds on `Fn + Q/W/E/R` or `Fn + D` if `Fn` was released first or another key was touched).
+  * Fixed `hs_process_f_layer()` (`KC_FTOG`) so it truly swaps `1–=` ↔ `F1–F12` (instead of mapping `Fn + 1–=` to media keys and breaking digit entry), calls `clear_keys()` on toggle, and bypasses cleanly when disabled.
+  * Avoided double EEPROM reset in `via_command_kb()` on `id_eeprom_reset`.
 * **Linux 2.4G NKRO HID-BPF fixup (`hid-bpf/0010-Weikav__NUT65-2g4-nkro.bpf.c`):**
   * Patches the 2.4G dongle's 43-byte NKRO HID report descriptor on hotplug (`81 00` `Input (Data, Array)` → `81 02` `Input (Data, Variable)` and Usage Max `0x7C` → `0x77`) so Linux `hid-input` accepts keys 7+ over 2.4G.
 

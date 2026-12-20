@@ -550,7 +550,10 @@ bool via_command_kb(uint8_t *data, uint8_t length) {
     last_matrix_activity_trigger();
 
     if (data[0] == id_eeprom_reset) {
+        extern void replaced_hid_send(uint8_t *data, uint8_t length);
         hs_reset_settings();
+        replaced_hid_send(data, length);
+        return true;
     }
     return false;
 }

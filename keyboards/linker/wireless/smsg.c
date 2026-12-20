@@ -77,12 +77,15 @@ bool smsg_push(uint8_t *buf, uint32_t size) {
     return true;
 }
 
-uint32_t smsg_peek(uint8_t *buf) {
+uint32_t smsg_peek(uint8_t *buf, uint32_t max_size) {
 
     if (smsg_instance.out_ptr != smsg_instance.in_ptr) {
         uint32_t size;
 
         size = smsg_instance.out_ptr->tail - smsg_instance.out_ptr->head;
+        if (size > max_size) {
+            size = max_size;
+        }
         memcpy(buf, smsg_instance.out_ptr->head, size);
 
         return size;
