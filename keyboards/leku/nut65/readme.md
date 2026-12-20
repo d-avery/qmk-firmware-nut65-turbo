@@ -96,19 +96,22 @@ Full NKRO works out of the box in USB wired mode. In 2.4G wireless mode, the don
    sources = [
    ]
    ```
-3. Configure, compile, and install only the `testing` set:
+3. Configure, compile, and install only the `testing` set, then rebuild the `hwdb` cache and trigger `add` on HID devices:
    ```sh
    cd udev-hid-bpf
    meson setup builddir -Dbpfs=testing
    ninja -C builddir
    sudo ninja -C builddir install
+   sudo systemd-hwdb update
    sudo udevadm control --reload-rules
+   sudo udevadm trigger --action=add --subsystem-match=hid
    ```
-4. Unplug and replug the 2.4G dongle. You can verify the fixup is attached via:
+   *(Alternatively, unplug and replug the 2.4G dongle after `sudo systemd-hwdb update`.)*
+4. Verify the fixup is loaded on the dongle:
    ```sh
-   sudo udev-hid-bpf list-bpf-programs
+   sudo udev-hid-bpf list-loaded
    ```
-   *(Note: line 1 of `/sys/kernel/debug/hid/*/rdesc` displays the raw pre-fixup USB bytes, while the parsed `Field(0)` section below it reflects the patched `Usage(120)` / `Flags( Variable Absolute )` descriptor.)*
+   *(If nothing is listed, check that `systemd-hwdb query 'hid-bpf:hid:b0003g0001v0000342Dp0000E51A'` returns the NUT65 entries. Note that line 1 of `/sys/kernel/debug/hid/*/rdesc` always displays the raw pre-fixup USB bytes, while the parsed `Field(0)` section below it reflects the patched `Usage(120)` / `Flags( Variable Absolute )` descriptor.)*
    Full NKRO should now work in 2.4G wireless mode.
 
 ## KDE Plasma 6 Widget
@@ -132,15 +135,15 @@ Then enable **NUT65 Keyboard** in your System Tray settings (or add it to a pane
 
 ### Linux Permissions (`udev`)
 
-Install [`udev/99-nut65.rules`](udev/99-nut65.rules) so VIA (`usevia.app`), the KDE Plasma widget, and `wb32-dfu-updater_cli` / `qmk flash` work without `sudo`:
+Install [`udev/70-nut65.rules`](udev/70-nut65.rules) so VIA (`usevia.app`), the KDE Plasma widget, and `wb32-dfu-updater_cli` / `qmk flash` work without `sudo` *(the `70-` prefix is required so `TAG+="uaccess"` runs before systemd's `71-seat.rules` / `73-seat-late.rules`)*:
 
 ```sh
-sudo cp keyboards/leku/nut65/udev/99-nut65.rules /etc/udev/rules.d/
+sudo cp keyboards/leku/nut65/udev/70-nut65.rules /etc/udev/rules.d/
 sudo udevadm control --reload-rules
-sudo udevadm trigger
+sudo udevadm trigger --subsystem-match=hidraw
 ```
 
-Unplug and replug the USB cable / 2.4G dongle afterwards.
+Verify with `ls -la /dev/hidraw*` (the keyboard's `hidraw` devices should show a `+` ACL, e.g. `crw-rw----+`).
 
 ## Improvements Over Stock Firmware
 
