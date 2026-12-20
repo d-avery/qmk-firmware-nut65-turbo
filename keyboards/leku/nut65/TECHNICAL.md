@@ -18,6 +18,7 @@ Detailed under-the-hood breakdown of every firmware fix and architectural change
 * **Independent VIA RGB zone (`lightbar.c`, `lightbar.h`, `wls.c`, `NUT65.json`):**
   * Removed the legacy music-reactive light bar mode and held the hardware LED mux (`B6`) permanently low so all 80 front bar LEDs (indices `71`–`150`) are driven directly by QMK.
   * Exposed independent VIA controls for effect (`Off`, `Solid Color`, `Breathing`, `Color Cycle`, `Rainbow Wave L→R / R→L`, `Rainbow Center-Out`, and `Sync with Backlight` with independent brightness via an unscaled per-LED shadow cache so incremental RGB animations like `Raindrops` and `Digital Rain` are not compounded across frames), speed, HSV color, and brightness (`1/255` minimum floor, `128/255` max cap, `R+G+B <= 255` per-LED current cap).
+  * Rendered all 80 light bar LEDs once per frame in `rgb_matrix_indicators_kb()` (after all effect chunks finish, right before `FLUSHING`) so animations that write random LEDs outside `[led_min, led_max)` (`Jellybean Raindrops`, `Raindrops`, `Pixel Rain`) cannot bleed onto the light bar.
 * **Fixed `RGB_TOG` / VIA Backlight Off (`nut65.c`, `wls.c`):**
   * Turning key backlight off (`RGB_TOG` or VIA Backlight Effect = `0`) toggles `LED_FLAG_NONE` while keeping `rgb_matrix_task` enabled so the Front Light Bar, status indicators, and battery monitor keep working.
 * **Indicator flicker, EEPROM wear & bloat (`nut65.c`):**

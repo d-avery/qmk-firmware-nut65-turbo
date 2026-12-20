@@ -33,8 +33,8 @@ void lightbar_mux_sleep(void);
 void lightbar_init(const lightbar_config_t *cfg);
 void lightbar_get_config(lightbar_config_t *cfg);
 
-/* Render LEDs LIGHTBAR_LED_START .. LIGHTBAR_LED_START + LIGHTBAR_LED_COUNT - 1 */
-void lightbar_render(uint8_t led_min, uint8_t led_max);
+/* Render all LEDs LIGHTBAR_LED_START .. RGB_MATRIX_LED_COUNT - 1 (call once per frame before flush) */
+void lightbar_render(void);
 
 /* Accessors (RAM-only; caller persists via eeconfig_confinfo_update / VIA save) */
 bool    lightbar_is_enabled(void);

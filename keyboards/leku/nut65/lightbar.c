@@ -163,12 +163,9 @@ static inline void lightbar_set_led_safe(uint8_t idx, uint8_t r, uint8_t g, uint
     rgb_matrix_set_color(idx, r, g, b);
 }
 
-void lightbar_render(uint8_t led_min, uint8_t led_max) {
-    uint8_t start = (led_min > LIGHTBAR_LED_START) ? led_min : LIGHTBAR_LED_START;
-    uint8_t end   = (led_max < RGB_MATRIX_LED_COUNT) ? led_max : RGB_MATRIX_LED_COUNT;
-    if (start >= end) {
-        return;
-    }
+void lightbar_render(void) {
+    const uint8_t start = LIGHTBAR_LED_START;
+    const uint8_t end   = RGB_MATRIX_LED_COUNT;
 
     if (!lb_cfg.enable || lb_cfg.mode == LB_MODE_OFF || lb_cfg.val == 0) {
         sync_cache_valid = false;
@@ -225,9 +222,7 @@ void lightbar_render(uint8_t led_min, uint8_t led_max) {
             sync_out[idx] = rgb_matrix_ws2812_array[i];
         }
 
-        if (end >= RGB_MATRIX_LED_COUNT) {
-            sync_cache_valid = true;
-        }
+        sync_cache_valid = true;
         return;
     }
 

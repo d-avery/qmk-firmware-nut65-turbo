@@ -1234,6 +1234,22 @@ static void lightUpRainbowWindow(int startIndex) {
     }
 }
 
+bool rgb_matrix_indicators_kb(void) {
+    if (!rgb_matrix_indicators_user()) {
+        return false;
+    }
+
+    if (!start_paoma_flag && !bat_query_flag) {
+        /* Render all 80 Front Light Bar LEDs once per frame after the backlight
+         * effect finishes all render chunks, so effects that write arbitrary LEDs
+         * outside [led_min, led_max) (Jellybean Raindrops, Raindrops, Pixel Rain)
+         * can never bleed onto the bar before flush. */
+        lightbar_render();
+    }
+
+    return true;
+}
+
 bool rgb_matrix_indicators_advanced_kb(uint8_t led_min, uint8_t led_max) {
     if (start_paoma_flag) {
         static uint8_t led_start = 0;
@@ -1266,9 +1282,6 @@ bool rgb_matrix_indicators_advanced_kb(uint8_t led_min, uint8_t led_max) {
     }
 
     if (!bat_query_flag) {
-        /* Independent Front Light Bar zone (LEDs 71..150) */
-        lightbar_render(led_min, led_max);
-
         /* Caps Lock indicator */
         if (USB_DRIVER.state == USB_ACTIVE || *md_getp_state() == MD_STATE_CONNECTED) {
             if (host_keyboard_led_state().caps_lock) {
